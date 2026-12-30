@@ -661,6 +661,7 @@ begin
     ThemeStatic.TexX1, ThemeStatic.TexY1, ThemeStatic.TexX2, ThemeStatic.TexY2, ThemeStatic.Alpha,
     Skin.GetTextureFileName(ThemeStatic.Tex),
     ThemeStatic.Typ, $FFFFFF, ThemeStatic.Reflection, ThemeStatic.Reflectionspacing);
+  Statics[Result].Special := Skin.Special(ThemeStatic.Tex);
 end;
 
 function TMenu.AddStaticPosition(static: TThemePosition): integer;

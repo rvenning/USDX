@@ -189,6 +189,7 @@ begin
   if Avatar <> nil then
   begin
     StageTexture(Avatar, X + StageW(16), Y + 16, StageW(Size), Size, In_);
+    StageOutline(X + StageW(14), Y + 14, StageW(Size + 4), Size + 4, 6, 2.5, Col, In_);
     S := X + StageW(28 + Size);
   end
   else
@@ -303,10 +304,13 @@ begin
 
   Gap := StageW(18);
   W := Min((720 - (Cols - 1) * Gap) / Cols, 330);
-  Top := 128;
-  H := 412;
+  Top := 140;
+  H := 382;
   if Rows > 1 then
+  begin
+    Top := 128;
     H := (412 - 14) / Rows;
+  end;
   for I := First to Last do
   begin
     X := 400 - (Cols * W + (Cols - 1) * Gap) / 2 + ((I - First) mod Cols) * (W + Gap);

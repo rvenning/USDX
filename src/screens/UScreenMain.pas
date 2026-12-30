@@ -376,7 +376,7 @@ begin
   if Theme.StageLook then
   begin
     Result := DrawBG;
-    MainStageDraw(Interaction, Text[TextDescription].Text);
+    MainStageDraw(Interaction, Theme.Main.DescriptionLong[Interaction]);
   end
   else
     Result := inherited Draw;

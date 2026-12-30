@@ -217,6 +217,7 @@ implementation
 
 uses
   UStage,
+  USingPitchView,
   Classes,
   Math,
   UDatabase,
@@ -886,6 +887,9 @@ begin
     ScreenSing.fCurrentVideo.SetScreen(ScreenAct);
     ScreenSing.fCurrentVideo.Draw;
   end;
+
+  if PitchViewActive then
+    SingDrawStaves;
 
   // draw static menu (FG)
   ScreenSing.DrawFG;

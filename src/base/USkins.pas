@@ -42,6 +42,7 @@ type
     Name:     string;
     FileName: IPath;
     Panel:    boolean;
+    Special:  string; // "frame" or "key ...", see TSkin.Special
   end;
 
   TSkinEntry = record
@@ -67,6 +68,9 @@ type
     function GetTextureFileName(TextureName: string): IPath;
     // a skin can declare textures as "panel": widgets are drawn as rounded panels instead of an image
     function IsPanel(TextureName: string): boolean;
+    // other things that are drawn instead of an image: "frame" is an outline in the color of the static,
+    // "key Esc B" a key cap, or the button B of a controller. Empty for normal textures
+    function Special(TextureName: string): string;
     function GetSkinNumber(Name, Theme: string): integer;
     function GetDefaultColor(SkinNo: integer): integer;
 
@@ -193,7 +197,10 @@ var
         end;
         SkinTexture[I].Name := SL.Strings[T];
         SkinTexture[I].Panel := SameText(Value, 'panel');
-        if (Value = '') or SkinTexture[I].Panel or SameText(Value, 'none') then
+        SkinTexture[I].Special := '';
+        if SameText(Value, 'frame') or (LowerCase(Copy(Value, 1, 4)) = 'key ') then
+          SkinTexture[I].Special := Value;
+        if (Value = '') or SkinTexture[I].Panel or SameText(Value, 'none') or (SkinTexture[I].Special <> '') then
           SkinTexture[I].FileName := PATH_NONE
         else
           SkinTexture[I].FileName := Dir.Append(Path(Value));
@@ -219,6 +226,16 @@ begin
   for T := 0 to High(SkinTexture) do
     if (SkinTexture[T].Name = TextureName) then
       Result := SkinTexture[T].Panel;
+end;
+
+function TSkin.Special(TextureName: string): string;
+var
+  T: integer;
+begin
+  Result := '';
+  for T := 0 to High(SkinTexture) do
+    if (SkinTexture[T].Name = TextureName) then
+      Result := SkinTexture[T].Special;
 end;
 
 function TSkin.GetTextureFileName(TextureName: string): IPath;

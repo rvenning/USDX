@@ -231,6 +231,7 @@ uses
   SysUtils,
   Math,
   sdl2,
+  UIni,
   UText,
   ULog,
   UNote,
@@ -853,12 +854,12 @@ begin
             else
             begin
               case (PopUp.Player) of
-                  0: aPositionsInternal(0, Theme.Sing.Solo6PP1);
-                  1: aPositionsInternal(1, Theme.Sing.Solo6PP2);
-                  2: aPositionsInternal(2, Theme.Sing.Solo6PP3);
-                  3: aPositionsInternal(3, Theme.Sing.Solo6PP4);
-                  4: aPositionsInternal(4, Theme.Sing.Solo6PP5);
-                  5: aPositionsInternal(5, Theme.Sing.Solo6PP6);
+                  0: aPositionsInternal(PIndex, Theme.Sing.Solo6PP1);
+                  1: aPositionsInternal(PIndex, Theme.Sing.Solo6PP2);
+                  2: aPositionsInternal(PIndex, Theme.Sing.Solo6PP3);
+                  3: aPositionsInternal(PIndex, Theme.Sing.Solo6PP4);
+                  4: aPositionsInternal(PIndex, Theme.Sing.Solo6PP5);
+                  5: aPositionsInternal(PIndex, Theme.Sing.Solo6PP6);
                 end;
             end;
           end;
@@ -996,7 +997,7 @@ begin
         begin
           if Theme.StageLook then
           begin
-            HudPopup(aPositions[PIndex].PUTargetX + aPositions[PIndex].PUW / 2, aPositions[PIndex].BGY + aPositions[PIndex].BGH + 6,
+            HudPopup(aPositions[PIndex].PUTargetX + aPositions[PIndex].PUW / 2, aPositions[PIndex].PUTargetY + aPositions[PIndex].PUH + 16,
                 Min(18, aPositions[PIndex].PUW * 0.17), Theme.Sing.LineBonusText[PopUp.Rating], PopUp.Rating, TimeDiff / 1000,
                 (Settings.Phase1Time + Settings.Phase2Time + Settings.Phase3Time) / 1000);
             Exit;
@@ -1145,7 +1146,7 @@ begin
 
   if Drawing and Theme.StageLook then
     HudScore(Position.BGX, Position.BGY, Position.BGW, Position.BGH, Players[Index].ScoreDisplayed, Players[Index].RBPos,
-        RBVisible and Players[Index].RBVisible, Players[Index].Color)
+        RBVisible and Players[Index].RBVisible, GetPlayerColor(Ini.SingColor[Index]))
   else if (Drawing) then
   begin
     // draw scorebg

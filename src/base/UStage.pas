@@ -57,6 +57,8 @@ const
   STAGE_WHITE:   TRGB = (R: 1; G: 1; B: 1);
   STAGE_BLACK:   TRGB = (R: 0; G: 0; B: 0);
 
+  STAGE_KEY_H = 19; // height of a key cap
+
 var
   StageTime:  double = 0; // seconds since the start of the game
   StageDelta: single = 0; // seconds since the last frame, 0 while drawing a second screen
@@ -101,6 +103,8 @@ function  StageFitText(Size: single; const S: UTF8String; Bold: boolean; MaxWidt
 procedure StageBackground(Dim: single = 0);
 // button in the look of the theme, Focus: 0..1
 procedure StageButton(X, Y, W, H: single; const Col: TRGB; Alpha, Focus: single);
+// returns the used width. Key 'Arrows' is drawn as a symbol
+function  StageKey(X, Y: single; const Key, Pad: UTF8String; Alpha: single = 1): single;
 // key cap (or controller button if the player uses a controller) with a description, returns the used width
 function  StageHint(X, Y: single; const Key, Pad, Caption: UTF8String; Alpha: single = 1): single;
 
@@ -806,9 +810,9 @@ begin
     StageOutline(X, Y, W, H, Radius, 1.6, STAGE_WHITE, 0.85 * Focus * Alpha);
 end;
 
-function StageHint(X, Y: single; const Key, Pad, Caption: UTF8String; Alpha: single): single;
+function StageKey(X, Y: single; const Key, Pad: UTF8String; Alpha: single): single;
 const
-  H = 19;
+  H = STAGE_KEY_H;
 var
   W: single;
   S: UTF8String;
@@ -818,6 +822,9 @@ begin
   if StageInputIsPad and (Pad <> '') then
     S := Pad;
   W := Max(StageW(H), StageTextWidth(14, S, true) + StageW(12));
+  if S = 'Arrows' then
+    W := StageW(34);
+  Result := W;
   if StageInputIsPad and (Pad <> '') then
   begin
     Col := STAGE_TEXT;
@@ -832,7 +839,22 @@ begin
     StageRect(X, Y + 1.5, W, H, 5, STAGE_LINE, Alpha);
     StageRect(X, Y, W, H, 5, STAGE_TEXT, 0.94 * Alpha);
   end;
-  StageText(X + W / 2, Y + 1.5, 14, S, STAGE_INK, Alpha, taCenter, true);
+  if S = 'Arrows' then
+  begin
+    StageArrow(X + StageW(8), Y + H / 2, 3.6, 0, STAGE_INK, Alpha);
+    StageArrow(X + StageW(26), Y + H / 2, 3.6, 1, STAGE_INK, Alpha);
+    StageArrow(X + StageW(17), Y + H / 2 - 4.6, 3.6, 2, STAGE_INK, Alpha);
+    StageArrow(X + StageW(17), Y + H / 2 + 4.6, 3.6, 3, STAGE_INK, Alpha);
+  end
+  else
+    StageText(X + W / 2, Y + 1.5, 14, S, STAGE_INK, Alpha, taCenter, true);
+end;
+
+function StageHint(X, Y: single; const Key, Pad, Caption: UTF8String; Alpha: single): single;
+var
+  W: single;
+begin
+  W := StageKey(X, Y, Key, Pad, Alpha);
   StageText(X + W + StageW(7), Y - 0.5, 16, Caption, STAGE_TEXT, 0.9 * Alpha);
   Result := W + StageW(7) + StageTextWidth(16, Caption) + StageW(20);
 end;

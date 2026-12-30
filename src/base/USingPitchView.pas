@@ -112,7 +112,7 @@ procedure PitchViewDrawStaff(Left, Top, Right: single; LineSpacing: integer);
 var
   I: integer;
 begin
-  StageRect(Left, Top - 10, Right - Left, 9 * LineSpacing + 20, 14, STAGE_INK, 0.46);
+  StageRect(Left, Top - 2, Right - Left, 9 * LineSpacing + 4, 12, STAGE_INK, 0.46);
   for I := 0 to 4 do
     StageRect(Left + StageW(12), Top + (2 * I + 0.5) * LineSpacing, Right - Left - StageW(24), 1, 0, STAGE_WHITE, 0.09);
 end;
@@ -323,13 +323,13 @@ begin
   // borders of the staff, see the positions in UDraw.SingDraw
   if LineSpacing = 15 then
   begin
-    Low := Top + 36;
-    Top_ := Top - 111;
+    Low := Top + 24;
+    Top_ := Top - 99;
   end
   else
   begin
-    Low := Top + 19;
-    Top_ := Top - 101;
+    Low := Top + 9;
+    Top_ := Top - 91;
   end;
 
   if (View^.Line <> CurrentSong.Tracks[I].CurrentLine) or (View^.Track <> I) then
@@ -433,7 +433,7 @@ begin
     X := EnsureRange(BeatX(Beat), Left - StageW(12), Right + StageW(6));
     Y := EnsureRange(ToneY(View^.Voice.Value), Top_, Low);
     // where the music is
-    StageRect(X - PixelW, Top_ - 6, 2 * PixelW, Low - Top_ + 12, 0, STAGE_WHITE, 0.16 * View^.Appear);
+    StageRect(X - PixelW, Top_ - 5, 2 * PixelW, Low - Top_ + 10, 0, STAGE_WHITE, 0.16 * View^.Appear);
 
     Tone := ORB_RADIUS * Min(1, 0.55 + H / 18) * (0.72 + 0.28 * View^.Presence) * (1 + 0.25 * View^.Heat + 0.35 * View^.Bump);
     StageGlow(X, Y, Tone * (3.2 + 2.2 * View^.Heat), StageMix(Col, Bright, View^.Heat), (0.25 + 0.60 * View^.Heat) * View^.Presence * View^.Appear);

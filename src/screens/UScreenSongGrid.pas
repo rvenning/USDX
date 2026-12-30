@@ -782,8 +782,6 @@ end;
 
 procedure TSongGrid.Draw(const Video: IVideo; Previewing: boolean);
 begin
-  if ScreenAct = 1 then
-    CoverCacheNextFrame;
   Renderer.Blend := true;
   DrawHeader;
   if Count > 0 then

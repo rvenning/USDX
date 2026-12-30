@@ -166,6 +166,7 @@ const
 implementation
 
 uses
+  UCoverCache,
   UText,
   UStage,
   StrUtils,
@@ -318,6 +319,7 @@ var
 begin
   Result := true;
   StageBeginFrame;
+  CoverCacheNextFrame;
 
   for S := 1 to Screens do
   begin
