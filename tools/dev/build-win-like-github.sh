@@ -15,7 +15,7 @@ WORK="$ROOT/build/gh"
 DIST="$ROOT/build/dist"
 STEP="${1:-all}"
 
-ucrt() { ( cd "$WORK"; MSYSTEM=UCRT64 CHERE_INVOKING=1 "$MSYS2/usr/bin/bash.exe" -lc "set -e; $1" ); }
+ucrt() { MSYSTEM=UCRT64 "$MSYS2/usr/bin/bash.exe" -lc "set -e; cd '$WORK'; $1"; }
 
 [ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "commit your changes first, only the committed state is built"; exit 1; }
 REV="$(git -C "$ROOT" rev-parse HEAD)"
