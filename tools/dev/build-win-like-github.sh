@@ -19,6 +19,8 @@ STEP="${1:-all}"
 # a Windows program in between avoids that
 ucrt() {
 	printf "set -e\ncd '%s'\n%s\n" "$WORK" "$1" > "$ROOT/build/gh-step.sh"
+	# the git of MSYS2 has its own settings, without this one it takes all line ends for changes
+	GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.autocrlf GIT_CONFIG_VALUE_0=true \
 	MSYSTEM=UCRT64 cmd //d //c "$(cygpath -w "$MSYS2/usr/bin/bash.exe") -l $(cygpath -m "$ROOT/build/gh-step.sh")"
 }
 
