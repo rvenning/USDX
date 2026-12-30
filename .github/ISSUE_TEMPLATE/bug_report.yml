@@ -1,19 +1,21 @@
 name: Bug report
-description: Report a problem with UltraStar Deluxe.
+description: Report a problem with Encore, the modernised fork of UltraStar Deluxe.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
+        This form is for Encore only. If the problem also happens in the original UltraStar Deluxe, please [report it there](https://github.com/UltraStar-Deluxe/USDX/issues).
+
         Search existing issues before opening a new report. Report one problem at a time.
         You do not need to diagnose the cause or suggest a fix.
   - type: textarea
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Give the shortest steps you know. If it happens only sometimes, describe when it happened and how often. If you have not seen it happen, say so and explain how you found it.
+      description: Give the shortest steps you know. If it happens only sometimes, describe when it happened and how often.
       placeholder: |
-        1. Start USDX ...
+        1. Start Encore ...
         2. ...
     validations:
       required: true
@@ -28,25 +30,43 @@ body:
     id: actual
     attributes:
       label: Actual result
-      description: What happened? Include the exact error message if there was one.
+      description: What happened? Include the exact error message if there was one. For a display problem, please add a screenshot or photo.
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: USDX version
-      description: Include the version and where you installed it from. For a development build, include the commit if known.
+      label: Encore version
+      description: The number in the name of the file you downloaded. The game itself shows the version of UltraStar Deluxe. If you compiled it yourself, give the commit.
+      placeholder: 0.1.1, Windows portable
     validations:
       required: true
   - type: input
     id: system
     attributes:
       label: Operating system and version
-      placeholder: Windows 11, Ubuntu 24.04, macOS 15 ...
+      placeholder: Windows 11, macOS 26 ...
+    validations:
+      required: true
+  - type: dropdown
+    id: original
+    attributes:
+      label: Does it also happen in the original UltraStar Deluxe?
+      options:
+        - I have not tried
+        - "No, only in Encore"
+        - "Yes"
     validations:
       required: true
   - type: textarea
     id: evidence
     attributes:
       label: Additional information
-      description: Attach relevant logs, screenshots, or a small example if available. Include hardware or settings only where relevant. Remove private information from attachments.
+      description: |
+        Your microphones, controller, screen resolution or theme, if they matter for the problem.
+
+        The log `Error.log` often helps. Copy it before you start the game again, as it is replaced at every start:
+        - Windows: in the folder of the game, or in `%APPDATA%\ultrastardx`
+        - Mac: in `~/Library/Logs/UltraStar Deluxe`
+
+        Reports are public. The log contains folder names, which may include your user name, so remove what you do not want to share.
