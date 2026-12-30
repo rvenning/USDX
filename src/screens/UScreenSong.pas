@@ -54,6 +54,7 @@ uses
   UTime,
   UUnicodeStringHelper,
   UScreenSongGrid,
+  UScreenSongSingers,
   sdl2,
   SysUtils;
 
@@ -69,6 +70,7 @@ type
     private
       Equalizer: Tms_Equalizer;
       Grid: TSongGrid;
+      Singers: TSongSingers;
 
       PreviewOpened: Integer; // interaction of the Song that is loaded for preview music
                               // -1 if nothing is opened
@@ -301,6 +303,9 @@ type
 
       //procedures for Menu
       procedure StartSong;
+      function CanChangeSingers: boolean;
+      function SelectedIsDuet: boolean;
+      function SelectedDuetName(Track: integer): UTF8String;
       procedure OpenEditor;
       procedure DoJoker(Team: integer; SDL_ModState: Word);
       procedure SelectPlayers;
@@ -905,6 +910,11 @@ begin
   begin
     Result := ScreenSongJumpto.ParseInput(PressedKey, CharCode, PressedDown);
     Exit;
+  end
+  else if Singers.Visible then
+  begin
+    Result := Singers.ParseInput(PressedKey, CharCode, PressedDown);
+    Exit;
   end;
 
   if (PressedDown) then
@@ -1131,6 +1141,16 @@ begin
           begin
             ScreenSongMenu.OnShow;
             ScreenSongMenu.MenuShow(SM_Playlist_Load);
+          end;
+          Exit;
+        end;
+
+      SDLK_N, SDLK_F13: // who is singing? F13: shoulder button of a controller
+        begin
+          if CanChangeSingers then
+          begin
+            CloseMessage;
+            Singers.Open;
           end;
           Exit;
         end;
@@ -1675,6 +1695,11 @@ begin
     Result := ScreenSongJumpTo.ParseMouse(MouseButton, BtnDown, X, Y);
     exit;
   end
+  else if Singers.Visible then
+  begin
+    Result := Singers.ParseMouse(MouseButton, BtnDown, X, Y);
+    exit;
+  end
   else // no extension visible
   begin
 
@@ -1837,6 +1862,8 @@ begin
     Grid.Wheel(1)
   else if BtnDown and (MouseButton = SDL_BUTTON_WHEELUP) then
     Grid.Wheel(-1)
+  else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanChangeSingers and Grid.OnSingers(X, Y) then
+    Singers.Open
   else if not BtnDown or (MouseButton = SDL_BUTTON_LEFT) then
   begin
     Song := Grid.SongAt(X, Y);
@@ -2001,6 +2028,7 @@ end;
 destructor TScreenSong.Destroy;
 begin
   Grid.Free;
+  Singers.Free;
   inherited;
 end;
 
@@ -2014,6 +2042,7 @@ begin
   inherited Create;
 
   Grid := TSongGrid.Create;
+  Singers := TSongSingers.Create;
   LoadFromTheme(Theme.Song);
 
   TextArtist := AddText(Theme.Song.TextArtist);
@@ -3273,6 +3302,8 @@ begin
   if Mode = smMedley then
     Mode := smNormal;
 
+  Singers.Cancel;
+
   // The player-selection screen normally initializes Player. When players are
   // selected after the song, however, the song screen is shown first.
   ScreenName.LoadPlayersFromIni(false);
@@ -3397,7 +3428,9 @@ begin
   else if (ScreenSongJumpto.Visible) then
   begin
     ScreenSongJumpto.Draw;
-  end;
+  end
+  else if Singers.Visible then
+    Singers.Draw;
 end;
 
 function TScreenSong.FinishedMusic: boolean;
@@ -4471,6 +4504,25 @@ begin
 end;
 
 //Procedures for Menu
+
+function TScreenSong.CanChangeSingers: boolean;
+begin
+  // the teams of a party are fixed and nobody sings in the jukebox
+  Result := SongMenuIsGrid and (Mode in [smNormal, smMedley]) and not Party.bPartyGame;
+end;
+
+function TScreenSong.SelectedIsDuet: boolean;
+begin
+  Result := (CatSongs.VisibleSongs > 0) and InRange(Interaction, 0, High(CatSongs.Song)) and
+      CatSongs.Song[Interaction].isDuet;
+end;
+
+function TScreenSong.SelectedDuetName(Track: integer): UTF8String;
+begin
+  Result := '';
+  if SelectedIsDuet and InRange(Track, 0, High(CatSongs.Song[Interaction].DuetNames)) then
+    Result := CatSongs.Song[Interaction].DuetNames[Track];
+end;
 
 procedure TScreenSong.StartSong;
 begin

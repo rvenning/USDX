@@ -47,7 +47,8 @@ uses
   UThemes,
   SysUtils,
   sdl2,
-  md5;
+  md5,
+  URenderer;
 
 type
   TScreenName = class(TMenu)
@@ -112,6 +113,7 @@ type
       procedure GenerateAvatars();
       procedure SetPlayerAvatar(Player: integer);
       procedure LoadPlayersFromIni(LoadAvatars: boolean = true);
+      function AvatarTexture(const MD5: UTF8String): TTexture; // nil: no avatar
   end;
 
 var
@@ -132,7 +134,7 @@ uses
   UMain,
   UMenuButton,
   UPath,
-  URenderer,
+  USingers,
   USkins,
   USongs,
   UStage,
@@ -381,6 +383,7 @@ begin
           Ini.SavePlayerColors;
           Ini.SavePlayerAvatars;
           Ini.SavePlayerLevels;
+          SingersFromPlayers;
 
           LoadPlayersColors;
           Theme.ThemeScoreLoad;
@@ -845,6 +848,18 @@ begin
 end;
 
 // sets up Player and the avatar textures from the player settings in Ini
+function TScreenName.AvatarTexture(const MD5: UTF8String): TTexture;
+var
+  Index: integer;
+begin
+  Result := nil;
+  if MD5 = '' then
+    Exit;
+  Index := GetArrayIndex(AvatarsMD5, MD5);
+  if (Index > 0) and (Index <= High(PlayerAvatarButton)) then
+    Result := Button[PlayerAvatarButton[Index]].Texture;
+end;
+
 procedure TScreenName.LoadPlayersFromIni(LoadAvatars: boolean);
 var
   I:           integer;

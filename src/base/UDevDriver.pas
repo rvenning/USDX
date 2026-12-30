@@ -208,6 +208,8 @@ begin
   if (Display.CurrentScreen = @ScreenSing) or (Display.CurrentScreen = @ScreenScore) then
     for I := 0 to PlayersPlay-1 do
       S := S + Format(' P%d=%d/%d/%d', [I+1, Player[I].ScoreInt, Player[I].ScoreGoldenInt, Player[I].ScoreLineInt]);
+  for I := 0 to Min(PlayersPlay, Length(Player))-1 do
+    S := S + Format(' [%s %d %d]', [Player[I].Name, Player[I].Level, Ini.PlayerColor[I]]);
   Say(S);
 end;
 

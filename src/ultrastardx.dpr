@@ -298,6 +298,8 @@ uses
   UScreenName             in 'screens\UScreenName.pas',
   UScreenSong             in 'screens\UScreenSong.pas',
   UScreenSongGrid         in 'screens\UScreenSongGrid.pas',
+  UScreenSongSingers      in 'screens\UScreenSongSingers.pas',
+  USingers                in 'base\USingers.pas',
   UScreenMainStage  in 'screens\UScreenMainStage.pas',
   UScreenScoreStage in 'screens\UScreenScoreStage.pas',
   UScreenSingController   in 'screens\controllers\UScreenSingController.pas',

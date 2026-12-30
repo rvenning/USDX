@@ -64,6 +64,7 @@ type
       procedure DrawSpectrum(X, Y, W, H, Alpha: single);
       procedure DrawQueue(X, Y, W: single; Lines: integer);
       procedure DrawHints;
+      procedure DrawSingers;
       procedure DrawMessage;
     public
       First, Last: integer; // first and last visible song
@@ -75,6 +76,7 @@ type
       function  SongAt(X, Y: single): integer; // -1: none
       procedure Wheel(Rows: integer);
       procedure SelectedByMouse;
+      function  OnSingers(X, Y: integer): boolean;
       function  Columns: integer;
       function  VisibleRows: integer;
   end;
@@ -731,35 +733,95 @@ const
 var
   X: single;
   Song: TSong;
+  Skip, Pass: integer;
 
-  procedure Hint(const Key, Pad, Caption: string);
+  // Extra: left out if there is no space, the highest number first
+  procedure Hint(const Key, Pad, Caption: string; Extra: integer = 0);
   begin
-    X := X + StageHint(X, Y, Key, Pad, Language.Translate(Caption));
+    if (Extra = 0) or (Extra <= 2 - Skip) then
+      X := X + StageHint(X, Y, Key, Pad, Language.Translate(Caption), Pass);
+  end;
+
+  procedure AllHints;
+  begin
+    X := GRID_X;
+    Song := nil;
+    if Count > 0 then
+      Song := CatSongs.Song[Visible[Selected]];
+    if (Song <> nil) and Song.Main then
+      Hint('Enter', 'A', 'SONG_GRID_OPEN')
+    else if Song <> nil then
+      Hint('Enter', 'A', 'SONG_MENU_PLAY');
+    if (Song <> nil) and (ScreenSong.Mode = smJukebox) and not Song.Main then
+      Hint('Space', '', 'SONG_GRID_ADD');
+    if (Song <> nil) and (ScreenSong.Mode = smNormal) and Song.isDuet then
+      Hint('Space', '', 'SONG_GRID_SWAP');
+    if ScreenSong.Mode = smPartyClassic then
+      Hint('1 2 3', '', 'SONG_MENU_JOKER')
+    else
+    begin
+      Hint('R', 'X', 'SONG_GRID_RANDOM', 2);
+      if not StageInputIsPad then
+        Hint('J', '', 'SONG_GRID_SEARCH', 1);
+    end;
+    Hint('M', 'Y', 'SING_SONG_SELECTION_MENU');
+    Hint('Esc', 'B', 'SING_LEGEND_ESC');
   end;
 
 begin
-  X := GRID_X;
-  Song := nil;
-  if Count > 0 then
-    Song := CatSongs.Song[Visible[Selected]];
-  if (Song <> nil) and Song.Main then
-    Hint('Enter', 'A', 'SONG_GRID_OPEN')
-  else if Song <> nil then
-    Hint('Enter', 'A', 'SONG_MENU_PLAY');
-  if (Song <> nil) and (ScreenSong.Mode = smJukebox) and not Song.Main then
-    Hint('Space', '', 'SONG_GRID_ADD');
-  if (Song <> nil) and (ScreenSong.Mode = smNormal) and Song.isDuet then
-    Hint('Space', '', 'SONG_GRID_SWAP');
-  if ScreenSong.Mode = smPartyClassic then
-    Hint('1 2 3', '', 'SONG_MENU_JOKER')
-  else
+  // measure first, the singers are to the right
+  Skip := 0;
+  Pass := 0;
+  AllHints;
+  while ScreenSong.CanChangeSingers and (X - StageW(12) > PanelX) and (Skip < 2) do
   begin
-    Hint('R', 'X', 'SONG_GRID_RANDOM');
-    if not StageInputIsPad then
-      Hint('J', '', 'SONG_GRID_SEARCH');
+    Inc(Skip);
+    AllHints;
   end;
-  Hint('M', 'Y', 'SING_SONG_SELECTION_MENU');
-  Hint('Esc', 'B', 'SING_LEGEND_ESC');
+  Pass := 1;
+  AllHints;
+end;
+
+// who is singing, below the panel
+procedure TSongGrid.DrawSingers;
+const
+  Y = 564;
+var
+  I, Count_: integer;
+  X, W: single;
+  Col: TRGB;
+begin
+  Count_ := Min(PlayersPlay, Length(Player));
+  if not ScreenSong.CanChangeSingers or (Count_ = 0) then
+    Exit;
+  X := PanelX;
+  if StageInputIsPad then
+    X := X + StageKey(X, Y, 'N', 'LB') + StageW(8)
+  else
+    X := X + StageKey(X, Y, 'N', '') + StageW(8);
+  W := (PanelX + PanelW - X) / Count_;
+  for I := 0 to Count_ - 1 do
+  begin
+    Col := GetPlayerColor(Ini.PlayerColor[I]);
+    if Count_ > 3 then
+    begin
+      // no space for names
+      StageDisc(X + StageW(10), Y + 9.5, 10, Col);
+      StageText(X + StageW(10), Y + 1.5, 14, UTF8UpperCase(UTF8Copy(Player[I].Name, 1, 1)), StageTextOn(Col), 1, taCenter, true);
+      X := X + StageW(26);
+    end
+    else
+    begin
+      StageDisc(X + StageW(5), Y + 10, 5, Col);
+      StageText(X + StageW(14), Y - 0.5, 16, Player[I].Name, STAGE_TEXT, 1, taLeft, true, W - StageW(20));
+      X := X + Min(W, StageW(14) + StageTextWidth(16, Player[I].Name, true) + StageW(12));
+    end;
+  end;
+end;
+
+function TSongGrid.OnSingers(X, Y: integer): boolean;
+begin
+  Result := (X >= PanelX) and (X < PanelX + PanelW) and (Y >= 556) and (Y < 592);
 end;
 
 procedure TSongGrid.DrawMessage;
@@ -793,6 +855,7 @@ begin
   else
     StageText(400, 270, 28, Language.Translate('SONG_JUMPTO_NOSONGSFOUND'), STAGE_MUTED, 1, taCenter, true);
   DrawHints;
+  DrawSingers;
   DrawMessage;
 end;
 
