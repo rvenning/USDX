@@ -19,6 +19,7 @@ The songs and covers in the pictures are made up. No songs are included with the
 
 ## What is new
 - **Cover grid:** the song selection is a smoothly scrolling grid of covers with a preview beside it
+- **Quick change of singers:** press N in the song selection to choose who sings on which microphone. Singers are remembered with their picture and difficulty
 - **Moving pitch dot:** a dot follows your voice continuously while you sing. It is only a display, the scoring is unchanged
 - **New theme:** menus, singing, results, party mode and jukebox in one style, readable from the couch
 
