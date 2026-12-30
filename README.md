@@ -41,7 +41,7 @@ You can have the old look back at any time:
 - Encore uses the same program name and settings folder as UltraStar Deluxe. If you have that installed, use the portable version to try Encore on Windows. On a Mac the app replaces it.
 - There is no Linux or Intel Mac build of Encore. For those systems, get the original from [its releases](https://github.com/UltraStar-Deluxe/USDX/releases/latest), [flathub](https://flathub.org/apps/eu.usdx.UltraStarDeluxe) or the Arch Linux [AUR](https://aur.archlinux.org/packages/ultrastardx-git).
 
-The release notes say what has been tested and what has not. Please do not report problems with Encore to the UltraStar Deluxe team.
+The release notes say what has been tested and what has not. Please report problems with Encore [here](https://github.com/rvenning/USDX/issues), not to the UltraStar Deluxe team.
 
 ## Configuration
 - To set additional song directories change your config.ini like this:
