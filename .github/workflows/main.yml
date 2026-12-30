@@ -109,10 +109,6 @@ jobs:
             cpu_name: Apple Silicon
             fpc_arch: aarch64
             cpu_filename: ARM
-          - arch: x86_64
-            cpu_name: Intel
-            fpc_arch: x86_64
-            cpu_filename: x86
     env:
       DEPLOYMENT_TARGET_ARM64: "11.0"
       DEPLOYMENT_TARGET_X86_64: 10.15
@@ -187,6 +183,8 @@ jobs:
           if-no-files-found: error
 
   build_linux:
+    # switched off in this fork to save build time, remove this line to build for Linux again
+    if: false
     name: Build for Linux (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     strategy:
