@@ -167,6 +167,7 @@ implementation
 
 uses
   UText,
+  UStage,
   StrUtils,
   UCommandLine,
   UGraphic,
@@ -316,9 +317,12 @@ var
 
 begin
   Result := true;
+  StageBeginFrame;
 
   for S := 1 to Screens do
   begin
+    if S = 2 then
+      StageDelta := 0; // animations advance once per frame
     ScreenAct := S;
     Renderer.SetViewPort((S-1) * ScreenWPerScreen, 0, ScreenWPerScreen, ScreenH);
 

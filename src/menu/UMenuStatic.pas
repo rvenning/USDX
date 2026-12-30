@@ -59,11 +59,20 @@ type
 
 implementation
 uses
-  UDisplay;
+  UCommon,
+  UDisplay,
+  UStage;
 
 procedure TStatic.Draw;
 begin
-  if Visible then
+  if Visible and Texture.Panel then
+  begin
+    StageZ := Texture.Z;
+    StageRect(Texture.X, Texture.Y, Texture.W, Texture.H, 10,
+      StageColor(Texture.ColR * Texture.Int, Texture.ColG * Texture.Int, Texture.ColB * Texture.Int), Texture.Alpha);
+    StageZ := 0;
+  end
+  else if Visible then
   begin
     Texture.Reflection := Reflection;
     Texture.ReflectionSpacing := ReflectionSpacing;

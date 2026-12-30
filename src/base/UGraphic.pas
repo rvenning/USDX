@@ -969,6 +969,7 @@ begin
   PixelH := RenderH / ScreenH;
   VertexW := ScreenWPerScreen / RenderW;
   VertexH := ScreenH / RenderH;
+  UpdateFontAspect;
 end;
 
 procedure LoadLoadingScreen;

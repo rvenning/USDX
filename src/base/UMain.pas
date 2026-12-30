@@ -88,6 +88,9 @@ uses
   UMusic,
   URecord,
   UBeatTimer,
+  {$IFDEF DEVDRIVER}
+  UDevDriver,
+  {$ENDIF}
   UPlatform,
   URenderer,
   UScreenSingController,
@@ -358,6 +361,10 @@ begin
     begin
       TicksBeforeFrame := SDL_GetTicks;
 
+      {$IFDEF DEVDRIVER}
+      DevDriverTick;
+      {$ENDIF}
+
       // keyboard/mouse/joystick events
       CheckEvents;
 
@@ -369,6 +376,9 @@ begin
 
       // display
       Done := not Display.Draw;
+      {$IFDEF DEVDRIVER}
+      DevDriverAfterDraw;
+      {$ENDIF}
       Renderer.SwapBuffers;
 
       // FPS limiter
@@ -397,6 +407,13 @@ begin
           Report := Report + BackTraceFunction(ExceptAddr);
           for I := 0 to ExceptFrameCount - 1 do
             Report := Report + LineEnding + BackTraceFunction(ExceptFrames[I]);
+          {$IFDEF DEVDRIVER}
+          if GetEnvironmentVariable('USDX_DEV_SCRIPT') <> '' then
+          begin
+            WriteLn(StdErr, Report);
+            Halt(4);
+          end;
+          {$ENDIF}
           ShowMessage(Report);
           done := true;
         end

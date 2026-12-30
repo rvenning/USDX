@@ -111,6 +111,12 @@ type
       procedure LockAnalysisBuffer();
       procedure UnlockAnalysisBuffer();
 
+      // sample rate of the data in AnalysisBuffer, 0 if nothing was captured yet
+      function AnalysisSampleRate: double;
+      {$IFDEF DEVDRIVER}
+      procedure SimulateCapture; // for the synthetic singers of UDevDriver
+      {$ENDIF}
+
       function MaxSampleVolume: single;
       property ToneString: string READ GetToneString;
       property AudioFormat: TAudioFormatInfo READ fAudioFormat;
@@ -670,6 +676,22 @@ begin
   end;
 end;
 
+function TCaptureBuffer.AnalysisSampleRate: double;
+begin
+  if (fAudioFormat = nil) then
+    Result := 0
+  else
+    Result := fAudioFormat.SampleRate / fAnalysisDecimation;
+end;
+
+{$IFDEF DEVDRIVER}
+procedure TCaptureBuffer.SimulateCapture;
+begin
+  if (fAudioFormat = nil) then
+    fAudioFormat := TAudioFormatInfo.Create(1, 44100, asfS16);
+end;
+{$ENDIF}
+
 procedure TCaptureBuffer.StopCapture();
 begin
   FreeAndNil(fVoiceStream);
@@ -923,6 +945,10 @@ function TAudioInputProcessor.CheckPlayersConfig(PlayerCount: cardinal): integer
 var
   PlayerState: TBooleanDynArray;
 begin
+  {$IFDEF DEVDRIVER}
+  if GetEnvironmentVariable('USDX_DEV_SCRIPT') <> '' then
+    Exit(0); // synthetic singers need no microphone
+  {$ENDIF}
   Result := CheckPlayersConfig(PlayerCount, PlayerState);
 end;
 

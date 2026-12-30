@@ -55,7 +55,8 @@ type
   TTextureType = (
     TEXTURE_TYPE_PLAIN,        // Plain (alpha = 1)
     TEXTURE_TYPE_TRANSPARENT,  // Alpha is used
-    TEXTURE_TYPE_COLORIZED     // Alpha is used; Hue of the HSV color-model will be replaced by a new value
+    TEXTURE_TYPE_COLORIZED,    // Alpha is used; Hue of the HSV color-model will be replaced by a new value
+    TEXTURE_TYPE_PANEL         // No image, the menu widgets draw a rounded panel (see UStage)
   );
 
   TQuad = record
@@ -126,6 +127,14 @@ type
   end;
   TParticleList = array of TParticleInfo;
 
+  // vertex of a triangle list, the layout equals the one of the vertex buffer
+  TMeshVertex = packed record
+    X, Y, Z: single;
+    ColR, ColG, ColB, Alpha: single;
+    TexX, TexY: single;
+  end;
+  TMeshVertexList = array of TMeshVertex;
+
   TPoint = packed record
     X: single;
     Y: single;
@@ -162,6 +171,7 @@ type
       Alpha2: single;
 
       Name: IPath;
+      Panel: boolean; // drawn as a rounded panel, has no image
       Reflection: boolean;
       ReflectionSpacing: single;
       ReflectionHeight: single;
@@ -192,7 +202,8 @@ const
   TextureTypeStr: array[TTextureType] of string = (
     'Plain',
     'Transparent',
-    'Colorized'
+    'Colorized',
+    'Panel'
   );
 
   CLEAR_COLOR = 1;
@@ -240,6 +251,8 @@ type
       procedure DrawLines(LineList: TLineList); virtual; abstract;
       procedure DrawLine(X1, Y1, X2, Y2, Z, LineThickness, ColR, ColG, ColB, Alpha: single);
       procedure DrawParticles(Texture: TTexture; ParticleList: TParticleList); virtual; abstract;
+      // Draws the first Count vertices as a triangle list. An empty/nil texture draws plain colors
+      procedure DrawMesh(Texture: TTexture; const Vertices: TMeshVertexList; Count: integer); virtual; abstract;
       procedure DrawBoundedBox(X1, Y1, X2, Y2, Z, LineThickness, ColR, ColG, ColB, Alpha: single); virtual;
       procedure DrawLineStrip(PointList: TPointList; ScaleX, ScaleY, TranslateX, TranslateY, ColR, ColG, ColB, Alpha: single); virtual; abstract;
 
@@ -339,6 +352,7 @@ begin
   TexX2 := 1;
   TexY2 := 1;
   Name := Identifier;
+  Panel := false;
   Reflection := false;
   ReflectionSpacing := 0;
   ReflectionHeight := 0.5;
@@ -351,6 +365,7 @@ end;
 procedure TTexture.Clone(T: TTexture);
 begin
   T.OwnsTex := false;
+  T.Panel := Panel;
   T.fIsEmpty := fIsEmpty;
   T.X := X;
   T.Y := Y;
@@ -460,6 +475,13 @@ function TRenderer.GetTexture(const Name: IPath; Typ: TTextureType; Col: LongWor
 var
   TextureIndex: integer;
 begin
+  if (Typ = TEXTURE_TYPE_PANEL) then
+  begin
+    Result := CreateEmptyTexture(Name);
+    Result.Panel := true;
+    Exit;
+  end;
+
   if (Name = nil) or (Name.IsUnset) then
   begin
     Result := CreateEmptyTexture(Name);

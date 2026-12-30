@@ -170,6 +170,7 @@ uses
   UMenuBackgroundTexture in 'menu\UMenuBackgroundTexture.pas',
   UMenuBackgroundVideo   in 'menu\UMenuBackgroundVideo.pas',
   UMenuBackgroundFade    in 'menu\UMenuBackgroundFade.pas',
+  UMenuBackgroundStage   in 'menu\UMenuBackgroundStage.pas',
 
   //------------------------------
   //Includes - base
@@ -207,8 +208,12 @@ uses
   UPathUtils        in 'base\UPathUtils.pas',
   UNote             in 'base\UNote.pas',
   UBeatTimer        in 'base\UBeatTimer.pas',
+  {$IFDEF DEVDRIVER}
+  UDevDriver        in 'base\UDevDriver.pas',
+  {$ENDIF}
 
   UText             in 'base\UText.pas',
+  UStage            in 'base\UStage.pas',
   UUnicodeUtils     in 'base\UUnicodeUtils.pas',
   UUnicodeStringHelper in 'base\uunicodestringhelper',
   UFont             in 'base\UFont.pas',

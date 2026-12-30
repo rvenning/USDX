@@ -273,7 +273,8 @@ uses
   UMenuBackgroundColor,
   UMenuBackgroundTexture,
   UMenuBackgroundVideo,
-  UMenuBackgroundFade;
+  UMenuBackgroundFade,
+  UMenuBackgroundStage;
 
 destructor TMenu.Destroy;
 var
@@ -516,6 +517,10 @@ begin
           freeandnil(Background);
         end;
       end;
+    end;
+
+    bgtStage: begin
+      Background := TMenuBackgroundStage.Create(ThemedSettings);
     end;
 
     bgtFade: begin
