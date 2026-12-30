@@ -10,6 +10,8 @@ on:
     - cron:  '40 5 * * *'
 jobs:
   build_windows:
+    # built locally in this fork with tools/dev/package-win.sh, remove this line to build it here again
+    if: false
     name: Build for Windows
     runs-on: windows-2022
     env:
