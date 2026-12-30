@@ -444,7 +444,7 @@ begin
       X := X + W;
     end;
   end
-  else
+  else if Theme.StageLook then // other themes have a logo there
     StageText(PanelX + PanelW, 27, 19, FormatDateTime('hh:nn', Now), STAGE_MUTED, 0.9, taRight, true);
 end;
 

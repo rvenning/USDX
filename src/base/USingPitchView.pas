@@ -283,12 +283,12 @@ var
       begin
         // the newest part is bright, the rest of the line stays visible
         A := Beat - View^.Trail[K].Beat;
-        A := Max(0.28, 0.9 - A * 0.09);
+        A := Max(0.45, 0.95 - A * 0.08);
         Ribbon[C].X := BeatX(View^.Trail[K].Beat);
         Ribbon[C].Y := EnsureRange(ToneY(View^.Trail[K].Tone), Top_, Low);
-        Ribbon[C].Width := 2.2;
+        Ribbon[C].Width := 3;
         if Hot then
-          Ribbon[C].Width := 3.4;
+          Ribbon[C].Width := 4;
         Ribbon[C].Alpha := A;
         Inc(C);
         Inc(K);
@@ -297,7 +297,7 @@ var
         if Hot then
           StageRibbon(Ribbon, C, Bright)
         else
-          StageRibbon(Ribbon, C, STAGE_MUTED);
+          StageRibbon(Ribbon, C, StageMix(Col, STAGE_MUTED, 0.5));
       if (K < View^.Count) and View^.Trail[K].Start then
         From := K
       else
@@ -392,7 +392,8 @@ begin
     View^.Bump := Approach(View^.Bump, 0, 6);
 
     if (View^.Silent < 0.08) and (Beat >= Line^.Notes[0].StartBeat - 1) and
-       ((View^.Count = 0) or (Beat - View^.Trail[View^.Count-1].Beat > LineLength / 400)) and (View^.Count < MAX_TRAIL) then
+       ((View^.Count = 0) or (Beat - View^.Trail[View^.Count-1].Beat > LineLength / 400)) and (View^.Count < MAX_TRAIL) and
+       (BeatX(Beat) <= Right + StageW(6)) then // the dot waits there for the next line
     begin
       View^.Trail[View^.Count].Beat := Beat;
       View^.Trail[View^.Count].Tone := View^.Voice.Value;

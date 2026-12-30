@@ -2735,6 +2735,8 @@ begin
     ThemeSelectS.Typ := TEXTURE_TYPE_PANEL;
   ThemeSelectS.TexSBG := ReadString(SectionList, 'TexSBG', '');
   ThemeSelectS.TypSBG := ParseTextureType(ReadString(SectionList, 'TypeSBG', ''), TEXTURE_TYPE_PLAIN);
+  if Skin.IsPanel(ThemeSelectS.TexSBG) then
+    ThemeSelectS.TypSBG := TEXTURE_TYPE_PANEL;
 
   ThemeSelectS.X := ReadInteger(SectionList, 'X', 0);
   ThemeSelectS.Y := ReadInteger(SectionList, 'Y', 0);
