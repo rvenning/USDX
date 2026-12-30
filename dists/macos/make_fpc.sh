@@ -25,6 +25,9 @@ SOURCE_DIR=$TMPDIR/source-release_$FPC_TAG
 # Clean installation prefix
 rm -rf $INSTALL_PREFIX
 
+# Homebrew has this version already, the makefile insists on starting with the one before
+export OVERRIDEVERSIONCHECK=1
+
 # Compile several packages at once
 export FPMAKEOPT="-T $(sysctl -n hw.logicalcpu)"
 
