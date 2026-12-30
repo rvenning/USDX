@@ -8,6 +8,20 @@ Official Project Website: https://usdx.eu/
 ![UltraStar Deluxe Logo](https://github.com/UltraStar-Deluxe/USDX/blob/master/icons/ultrastardx-icon_256.png)
 
 
+### About this fork
+This is "Encore", a modernised fork of [UltraStar Deluxe](https://github.com/UltraStar-Deluxe/USDX). It adds a cover grid for the song selection, a dot that follows the singer's pitch in real time and a new TV-friendly theme. Song files, scoring, microphones, party modes, the editor and the old themes work as in the original. All credit for the game itself belongs to the UltraStar Deluxe team, the license is still GPL-2.0-or-later.
+
+| What | Where |
+|---|---|
+| Drawing toolkit of the new look (shapes, key caps, animation) | `src/base/UStage.pas` |
+| Cover grid and threaded cover cache | `src/screens/UScreenSongGrid.pas`, `src/base/UCoverCache.pas` |
+| Pitch tracker (display only) and the moving dot | `src/base/UPitchTracker.pas`, `src/base/USingPitchView.pas` |
+| Main menu, results, scores while singing | `src/screens/UScreenMainStage.pas`, `src/screens/UScreenScoreStage.pas`, `src/base/USingHud.pas` |
+| Theme and skin | `game/themes/Encore.ini`, `game/themes/Encore/Midnight.ini` |
+| Fast local Windows build and scripted test runs | `tools/dev/build-win.sh`, `tools/dev/run-script.sh`, `src/base/UDevDriver.pas` |
+
+To go back to the old look choose the theme "Modern" in Options > Themes, another "Song Menu" in Options > Game and "Classic" as "Pitch display" in Options > Advanced.
+
 ### 1. About
 UltraStar Deluxe (USDX) is a free and open source karaoke game. It allows up to six players to sing along with music using microphones in order to score points, depending on the pitch of the voice and the rhythm of singing.
 UltraStar Deluxe is a fork of the original UltraStar (developed by corvus5).

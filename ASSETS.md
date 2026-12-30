@@ -29,6 +29,7 @@ Commit hashes refer to this repository or, for the SourceForge SVN era (2007–2
 |---|---|---|
 | `Modern/[score]rating_0.png` | [Face-monkey.svg](https://commons.wikimedia.org/wiki/File:Face-monkey.svg) by the Tango! Desktop Project, via Wikimedia Commons. Converted to PNG for USDX (2018). | Public domain |
 | `Modern/[score]rating_1.png` … `rating_7.png` | GNOME Project emote icons (GNOME icon theme version 3), via Wikimedia Commons: 1 = [Gnome3-wink](https://commons.wikimedia.org/wiki/File:Gnome3-wink.svg), 2 = [Gnome3-glasses](https://commons.wikimedia.org/wiki/File:Gnome3-glasses.svg), 3 = [Gnome3-smile](https://commons.wikimedia.org/wiki/File:Gnome3-smile.svg), 4 = [Gnome3-smile-big](https://commons.wikimedia.org/wiki/File:Gnome3-smile-big.svg), 5 = [Gnome3-laugh](https://commons.wikimedia.org/wiki/File:Gnome3-laugh.svg), 6 = [Gnome3-surprise](https://commons.wikimedia.org/wiki/File:Gnome3-surprise.svg), 7 = [Gnome3-devilish](https://commons.wikimedia.org/wiki/File:Gnome3-devilish.svg). Converted to PNG for USDX (2018). | Wikimedia Commons lists two licenses: [CC BY-SA 3.0 US](https://creativecommons.org/licenses/by-sa/3.0/us/) and [LGPL-3.0-or-later](https://www.gnu.org/licenses/lgpl-3.0.html). The PNG versions are distributed under the same licenses. Attribution: "GNOME Project". |
+| `Encore/[jukebox]*.png` | White icons cut out of `Modern/[jukebox]*.png` of this repository. The other graphics of the theme Encore are drawn by the program. | As `Modern/[jukebox]*.png` |
 
 ## Avatars (`game/avatars/`)
 

@@ -1,3 +1,13 @@
+UltraStar Deluxe "Encore" (fork of UltraStar Deluxe 2026.12.1)
+-----------------------------
+- new theme "Encore" (default): main menu with tiles, animated stage background, redesigned results, party, jukebox, options and pop-ups
+- song selection as a smoothly scrolling grid of covers, with a preview panel (new value "Cover grid" of the option "Song Menu"; roulette, chessboard and list are still there)
+- covers are loaded by a second thread, the menu does not stop while scrolling
+- singing: a dot follows the pitch of the voice continuously, with a trail; the old bars are available with Options > Advanced > Pitch display
+- the score is calculated exactly as before, the new pitch analysis is only used for the display
+- key hints show the buttons of the controller when one is used
+- the first start with an old config.ini selects the new theme and the cover grid once and switches the controller support on; every other setting is kept
+
 Ultrastar Deluxe 1.3.2 Beta - 2016-08-05
 -----------------------------
 - 6 player support on one or split over two screens
