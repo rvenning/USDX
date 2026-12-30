@@ -199,6 +199,7 @@ const
 implementation
 
 uses
+  USingPitchView,
   UCommandLine,
   UDatabase,
   UDisplay,
@@ -725,6 +726,7 @@ begin
   SungToEnd := false;
 
   ClearSettings;
+  PitchViewReset;
   Party.CallBeforeSing;
 
   // prepare players

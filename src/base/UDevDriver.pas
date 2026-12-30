@@ -30,6 +30,7 @@ procedure DevDriverAfterDraw; // frame is drawn, but not swapped yet
 implementation
 
 uses
+  UPitchTracker,
   {$IFDEF MSWINDOWS}
   Windows,
   {$ENDIF}
@@ -300,6 +301,51 @@ begin
   end;
 end;
 
+{ checks the pitch detection with synthetic voices }
+procedure PitchTest;
+var
+  S: array[0..703] of single;
+  I, K, N, Bad: integer;
+  F, R, Cents, Worst, P: double;
+begin
+  Bad := 0;
+  N := 0;
+  Worst := 0;
+  F := 70;
+  while F < 1000 do
+  begin
+    for K := 0 to 3 do
+    begin
+      // fundamental with harmonics; K=2: weak fundamental, K=3: noisy
+      for I := 0 to High(S) do
+      begin
+        P := 2 * Pi * F * I / 11025 + K;
+        S[I] := 0.25 * Sin(P) + 0.15 * Sin(2 * P) + 0.1 * Sin(3 * P);
+        if K = 2 then S[I] := S[I] - 0.18 * Sin(P);
+        if K = 3 then S[I] := S[I] + 0.08 * (Random - 0.5);
+      end;
+      R := DetectFrequency(S, 11025);
+      Inc(N);
+      if R <= 0 then
+        Cents := 9999
+      else
+        Cents := Abs(1200 * Log2(R / F));
+      if Cents > 25 then
+      begin
+        Inc(Bad);
+        if Bad < 8 then
+          Say(Format('pitchtest %.1f Hz kind %d: %.1f Hz', [F, K, R]));
+      end
+      else if Cents > Worst then
+        Worst := Cents;
+    end;
+    F := F * 1.037;
+  end;
+  for I := 0 to High(S) do
+    S[I] := Random - 0.5;
+  Say(Format('pitchtest %d tones, %d wrong, worst %.1f cents, noise: %.1f Hz', [N, Bad, Worst, DetectFrequency(S, 11025)]));
+end;
+
 procedure DevDriverTick;
 var
   S, Cmd, A, B: string;
@@ -388,6 +434,7 @@ begin
       else if Cmd = 'wheel' then PushMouse(SDL_MOUSEWHEEL, 0, 0, StrToInt(A))
       else if Cmd = 'shot' then ShotName := A
       else if Cmd = 'state' then SayState
+      else if Cmd = 'pitchtest' then PitchTest
       else if Cmd = 'sing' then Singing := A = 'on'
       else if Cmd = 'seek' then
       begin

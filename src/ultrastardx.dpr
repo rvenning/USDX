@@ -214,6 +214,9 @@ uses
 
   UText             in 'base\UText.pas',
   UStage            in 'base\UStage.pas',
+  UCoverCache       in 'base\UCoverCache.pas',
+  UPitchTracker     in 'base\UPitchTracker.pas',
+  USingPitchView    in 'base\USingPitchView.pas',
   UUnicodeUtils     in 'base\UUnicodeUtils.pas',
   UUnicodeStringHelper in 'base\uunicodestringhelper',
   UFont             in 'base\UFont.pas',
@@ -293,6 +296,7 @@ uses
   UScreenMain             in 'screens\UScreenMain.pas',
   UScreenName             in 'screens\UScreenName.pas',
   UScreenSong             in 'screens\UScreenSong.pas',
+  UScreenSongGrid         in 'screens\UScreenSongGrid.pas',
   UScreenSingController   in 'screens\controllers\UScreenSingController.pas',
   UScreenSingView         in 'screens\views\UScreenSingView.pas',
   UScreenScore            in 'screens\UScreenScore.pas',

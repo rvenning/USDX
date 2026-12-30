@@ -448,7 +448,7 @@ begin
   if (TargetSongID = -1) then
   begin
     ScreenSong.Interaction := 0;
-    case TSongMenuMode(Ini.SongMenu) of
+    case SongMenuLayout of
       smChessboard:
         ScreenSong.ChessboardMinLine := 0;
       smList:
@@ -457,7 +457,7 @@ begin
   end
   else
   begin
-    case TSongMenuMode(Ini.SongMenu) of
+    case SongMenuLayout of
       smRoulette,
       smChessboard,
       smList:

@@ -87,7 +87,8 @@ const
   CHANNEL_OFF = 0;         // for field ChannelToPlayerMap
   LATENCY_AUTODETECT = -1; // for field Latency
   DEFAULT_RESOLUTION = '800x600';
-  DEFAULT_THEME = 'Modern';
+  DEFAULT_THEME = 'Encore';
+  LOOK_VERSION = 1; // see TIni.Load
   DEFAULT_HIGH_SCORE_SCREEN_ENTRIES = 5;
   MIN_HIGH_SCORE_SCREEN_ENTRIES = 5;
   MAX_HIGH_SCORE_SCREEN_ENTRIES = 20;
@@ -113,7 +114,7 @@ type
 
   TVisualizerOption      = (voOff, voWhenNoVideo, voWhenNoVideoAndImage, voOn);
   TBackgroundMusicOption = (bmoOff, bmoOn);
-  TSongMenuMode = ( smRoulette, smChessboard, smList);
+  TSongMenuMode = ( smRoulette, smChessboard, smList, smGrid);
 
   TIni = class
     private
@@ -164,6 +165,7 @@ type
       Difficulty:     integer;
       Language:       integer;
       SongMenu:       integer;
+      PitchFeedback:  integer; // 0: orb that follows the voice, 1: a bar for every sung beat
       Tabs:           integer;
       TabsAtStartup:  integer; // Tabs at Startup fix
       Sorting:        integer;
@@ -382,7 +384,8 @@ const
 
 const
   ISorting:      array[0..10] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Year Reversed', 'Decade', 'Playlist');
-  ISongMenuMode: array[0..2] of UTF8String = ('Roulette', 'Chessboard', 'List');
+  ISongMenuMode: array[0..3] of UTF8String = ('Roulette', 'Chessboard', 'List', 'Grid');
+  IPitchFeedback: array[0..1] of UTF8String = ('Orb', 'Classic');
 
 type
   TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sArtist2, sYear, sYearReversed, sDecade);
@@ -514,7 +517,8 @@ var
   IDifficultyTranslated:       array[0..2] of UTF8String  = ('Easy', 'Medium', 'Hard');
   ITabsTranslated:             array[0..1] of UTF8String  = ('Off', 'On');
 
-  ISongMenuTranslated:         array[0..2] of UTF8String  = ('Roulette', 'Chessboard', 'List');
+  ISongMenuTranslated:         array[0..3] of UTF8String  = ('Roulette', 'Chessboard', 'List', 'Grid');
+  IPitchFeedbackTranslated:    array[0..1] of UTF8String  = ('Orb', 'Classic');
 
   //ISortingTranslated:          array[0..9] of UTF8String  = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Decade', 'Playlist');
   ISortingTranslated:          array[0..9] of UTF8String  = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Year Reversed', 'Decade');
@@ -619,6 +623,10 @@ var
   IGreen:     array[0..255] of UTF8String;
   IBlue:      array[0..255] of UTF8String;
 
+{ The grid is a chessboard with a presentation of its own (see UScreenSongGrid): all rules
+  about selecting songs are the same, so code that is not about drawing asks for the layout }
+function SongMenuLayout: TSongMenuMode;
+function SongMenuIsGrid: boolean;
 
 implementation
 
@@ -652,6 +660,18 @@ type
 
 const
   IGNORE_INDEX = -1;
+
+function SongMenuLayout: TSongMenuMode;
+begin
+  Result := TSongMenuMode(Ini.SongMenu);
+  if Result = smGrid then
+    Result := smChessboard;
+end;
+
+function SongMenuIsGrid: boolean;
+begin
+  Result := TSongMenuMode(Ini.SongMenu) = smGrid;
+end;
 
 constructor TSafeIniFile.Create(const FileName, LogSource: string);
 begin
@@ -725,6 +745,10 @@ begin
   ISongMenuTranslated[0]              := ULanguage.Language.Translate('OPTION_VALUE_ROULETTE');
   ISongMenuTranslated[1]              := ULanguage.Language.Translate('OPTION_VALUE_CHESSBOARD');
   ISongMenuTranslated[2]              := ULanguage.Language.Translate('OPTION_VALUE_LIST');
+  ISongMenuTranslated[3]              := ULanguage.Language.Translate('OPTION_VALUE_GRID');
+
+  IPitchFeedbackTranslated[0]         := ULanguage.Language.Translate('OPTION_VALUE_ORB');
+  IPitchFeedbackTranslated[1]         := ULanguage.Language.Translate('OPTION_VALUE_CLASSIC');
 
   ISortingTranslated[0]               := ULanguage.Language.Translate('OPTION_VALUE_EDITION');
   ISortingTranslated[1]               := ULanguage.Language.Translate('OPTION_VALUE_GENRE');
@@ -1765,6 +1789,17 @@ begin
   Log.LogStatus('Using config : ' + FileName.ToNative, 'Ini');
   IniFile := TMemIniFile.Create(FileName.ToNative);
 
+  { Settings of a version without the new look: show it once. Everybody who prefers the
+    old song menu or theme can choose them in the options, this is not done again. }
+  if IniFile.ReadInteger('Game', 'LookVersion', 0) < LOOK_VERSION then
+  begin
+    IniFile.DeleteKey('Game', 'SongMenu');
+    IniFile.DeleteKey('Themes', 'Theme');
+    IniFile.DeleteKey('Themes', 'Skin');
+    IniFile.DeleteKey('Themes', 'Color');
+    IniFile.DeleteKey('Controller', 'Joypad');
+  end;
+
   for I := 0 to IMaxPlayerCount-1 do
   begin
     // Name
@@ -1801,7 +1836,8 @@ begin
   if Language < 0 then Language := 0; // Default to first available
 
   // SongMenu
-  SongMenu := ReadArrayIndex(ISongMenuMode, IniFile, 'Game', 'SongMenu', Ord(smRoulette));
+  SongMenu := ReadArrayIndex(ISongMenuMode, IniFile, 'Game', 'SongMenu', Ord(smGrid));
+  PitchFeedback := ReadArrayIndex(IPitchFeedback, IniFile, 'Game', 'PitchFeedback', 0);
 
   // Tabs
   Tabs := ReadArrayIndex(ITabs, IniFile, 'Game', 'Tabs', 0);
@@ -1969,7 +2005,7 @@ begin
   SyncTo := ReadArrayIndex(ISyncTo, IniFile, 'Advanced', 'SyncTo', Ord(stMusic));
 
   // Joypad
-  Joypad := ReadArrayIndex(IJoypad, IniFile, 'Controller', 'Joypad', 0);
+  Joypad := ReadArrayIndex(IJoypad, IniFile, 'Controller', 'Joypad', 1);
 
   // Mouse
   Mouse := ReadArrayIndex(IMouse, IniFile, 'Controller', 'Mouse', 2);
@@ -2136,6 +2172,8 @@ begin
 
     // SongMenu
     IniFile.WriteString('Game', 'SongMenu', ISongMenuMode[Ord(SongMenu)]);
+    IniFile.WriteString('Game', 'PitchFeedback', IPitchFeedback[PitchFeedback]);
+    IniFile.WriteInteger('Game', 'LookVersion', LOOK_VERSION);
 
     // Sorting
     IniFile.WriteString('Game', 'Sorting', ISorting[Sorting]);

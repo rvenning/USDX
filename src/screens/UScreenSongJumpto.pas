@@ -267,12 +267,12 @@ begin
   fVisSongs := Count;
 
   //Fix SongSelection
-  if (TSongMenuMode(Ini.SongMenu) = smRoulette) then
+  if (SongMenuLayout = smRoulette) then
   begin
     ScreenSong.Interaction := high(CatSongs.Song);
   end;
 
-  if (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) then
+  if (SongMenuLayout in [smChessboard, smList]) then
   begin
     ScreenSong.Interaction := 0;
     ScreenSong.ChessboardMinLine := 0;

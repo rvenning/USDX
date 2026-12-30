@@ -107,6 +107,7 @@ uses
   URenderer,
   UScreenSingController,
   UScreenJukebox,
+  USingPitchView,
   USong,
   UWebcam;
 
@@ -544,7 +545,12 @@ end;
 procedure SingDrawNoteLinesForPlayer(Left, Top, Right: real; PlayerIndex, LineSpacing: integer);
 begin
   if (ScreenSing.Settings.InputVisible) and (Ini.NoteLines = 1) and (ScreenSing.settings.NotesVisible[PlayerIndex]) then
-    SingDrawNoteLines(Left, Top, Right, LineSpacing);
+  begin
+    if PitchViewActive then
+      PitchViewDrawStaff(Left, Top, Right, LineSpacing)
+    else
+      SingDrawNoteLines(Left, Top, Right, LineSpacing);
+  end;
 end;
 
 // draw blank Notebars
@@ -558,6 +564,13 @@ var
   ColorR, ColorG, ColorB, A: single;
   GoldenStarPos: real;
 begin
+  if PitchViewActive then
+  begin
+    // draws the notes, the sung parts and the voice
+    PitchViewDraw(Left, Top, Right, PlayerIndex, LineSpacing);
+    Exit;
+  end;
+
   Track := GetPlayerTrackIndex(PlayerIndex);
   if (ScreenSing.settings.NotesVisible[PlayerIndex]) then
   begin
@@ -718,7 +731,7 @@ var
   NotesH2:    real;
   Track: integer;
 begin
-  if (ScreenSing.Settings.InputVisible) then
+  if (ScreenSing.Settings.InputVisible) and not PitchViewActive then
   begin
     //Log.LogStatus('Player notes', 'SingDraw');
 
@@ -868,7 +881,7 @@ var
   Texture:        TTexture;
   Track:          integer;
 begin
-  if (ScreenSing.settings.NotesVisible[PlayerIndex]) then
+  if (ScreenSing.settings.NotesVisible[PlayerIndex]) and not PitchViewActive then
   begin
     A := sqrt((1 + sin(AudioPlayback.Position * 3)))/2 + 0.05;
     Track := GetPlayerTrackIndex(PlayerIndex);

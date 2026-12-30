@@ -85,7 +85,8 @@ procedure StageDisc(X, Y, Radius: single; const Col: TRGB; Alpha: single = 1);
 procedure StageGlow(X, Y, Radius: single; const Col: TRGB; Alpha: single = 1);
 procedure StageArc(X, Y, Radius, Thickness, FromAngle, ToAngle: single; const Col: TRGB; Alpha: single = 1);
 procedure StageRibbon(const Points: array of TRibbonPoint; Count: integer; const Col: TRGB);
-procedure StageFan(X, Y: single; const Outline: array of TStagePoint; const Col: TRGB; Alpha: single = 1);
+// polygon around the center X, Y. Not closed: the last point is not connected with the first one
+procedure StageFan(X, Y: single; const Outline: array of TStagePoint; const Col: TRGB; Alpha: single = 1; Closed: boolean = true);
 procedure StageStar(X, Y, Radius: single; const Col: TRGB; Alpha: single = 1; Angle: single = 0);
 procedure StageArrow(X, Y, Size: single; Direction: integer; const Col: TRGB; Alpha: single = 1); // 0: left, 1: right, 2: up, 3: down
 procedure StageTexture(Texture: TTexture; X, Y, W, H: single; Alpha: single = 1; Int: single = 1);
@@ -527,7 +528,7 @@ begin
   Flush(nil);
 end;
 
-procedure StageFan(X, Y: single; const Outline: array of TStagePoint; const Col: TRGB; Alpha: single);
+procedure StageFan(X, Y: single; const Outline: array of TStagePoint; const Col: TRGB; Alpha: single; Closed: boolean);
 var
   I, J: integer;
   P, Q: TStagePoint;
@@ -549,6 +550,8 @@ begin
   for I := 0 to High(Outline) do
   begin
     J := (I + 1) mod Length(Outline);
+    if (J = 0) and not Closed then
+      Break;
     P := Outline[I];
     Q := Outline[J];
     Vertex(X, Y, 0.5, 0.5, Col, Alpha);
@@ -637,9 +640,8 @@ begin
 end;
 
 function StageFitText(Size: single; const S: UTF8String; Bold: boolean; MaxWidth: single): UTF8String;
-const
-  ELLIPSIS = #$E2#$80#$A6;
 var
+  Ellipsis: UTF8String;
   Slot: cardinal;
   I, Lo, Hi, Middle: integer;
 
@@ -650,7 +652,7 @@ var
       Dec(Len);
     while (Len > 0) and (S[Len] = ' ') do
       Dec(Len);
-    Result := Copy(S, 1, Len) + ELLIPSIS;
+    Result := Copy(S, 1, Len) + Ellipsis;
   end;
 
 begin
@@ -664,6 +666,7 @@ begin
      (FitCache[Slot].Bold = Bold) and (FitCache[Slot].Aspect = StageAspect) then
     Exit(FitCache[Slot].Fitted);
 
+  Ellipsis := UTF8Encode(WideString(WideChar($2026)));
   SelectFont(Size, Bold);
   Result := S;
   if TextWidth(S) > MaxWidth then

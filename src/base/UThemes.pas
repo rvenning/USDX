@@ -3771,7 +3771,7 @@ var
   prefix: string;
   SectionLIst: TThemeSectionList;
 begin
-  case (TSongMenuMode(Ini.SongMenu)) of
+  case (SongMenuLayout) of
     smRoulette: prefix := 'Roulette';
     smChessboard: prefix := 'Chessboard';
     else prefix := 'List';
@@ -3829,7 +3829,7 @@ begin
 
   // Song menu modes: 0 - roulette, 1 - chessboard, 2 - list
   
-  if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
+  if (SongMenuLayout = smChessboard) then
   begin
     Song.Cover.Rows := ReadInteger(SectionList, 'Rows', 4);
     Song.Cover.Cols := ReadInteger(SectionList, 'Cols', 4);
@@ -3847,7 +3847,7 @@ begin
   end;
 
 
-  if (TSongMenuMode(Ini.SongMenu) = smList) then
+  if (SongMenuLayout = smList) then
   begin
     Song.Cover.SelectX := ReadInteger(SectionList, 'SelectX', 300);
     Song.Cover.SelectY := ReadInteger(SectionList, 'SelectY', 120);
