@@ -13,6 +13,7 @@ rm -rf "$ROOT/build/fpc-x86_64-win64"
 OUT_DIR="$ROOT/build/release" bash tools/dev/build-win.sh
 git archive HEAD:game | tar -x -C "$STAGE"
 cp "$ROOT/build/release/ultrastardx.exe" "$DLL_DIR"/*.dll "$STAGE"
+cp -n "$DLL_DIR"/LICENSE.*.txt "$STAGE" # licenses of the DLLs, some are not in game/
 cp README.md ChangeLog.txt LICENSE COPYRIGHT.txt ASSETS.md "$STAGE"
 rm -f "$ROOT/build/$NAME.zip"
 cd "$ROOT/build/package" && "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -a -cf "$(cygpath -m "$ROOT/build/$NAME.zip")" "$NAME"
