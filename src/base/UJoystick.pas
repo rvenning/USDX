@@ -293,7 +293,8 @@ function MouseRepeatHandlerFunc(Data: Pointer): integer; cdecl;// forward;
 implementation
 
 uses SysUtils,
-     ULog;
+     ULog,
+     UStage;
 
 procedure InitializeJoystick;
 begin
@@ -759,6 +760,10 @@ begin
   Result := true;
 
   Log.LogInfo(Format('Simulate Key: %s  Pressed: %d', [SDL_GetScancodeName(SDL_GetScancodeFromKey(Key)), integer(Pressed)]), 'TJoy.Simulate');
+
+  // key hints show the buttons of the controller now
+  if Pressed then
+    StageInputIsPad := true;
 
   // switch back to non-mouse mode (alias keyboard simulation)
   if not NoMouseOverride then MouseMode := false;

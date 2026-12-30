@@ -112,6 +112,7 @@ uses
   UScreenSingController,
   UScreenJukebox,
   USingPitchView,
+  UStage,
   USong,
   UWebcam;
 
@@ -1113,7 +1114,16 @@ begin
         ColB := Col.B;
         Alpha := BarAlpha;
       end;
-      Renderer.DrawTexture(Tex_Lyric_Help_Bar);
+      if Theme.StageLook then
+        with Tex_Lyric_Help_Bar do
+        begin
+          // runs towards the first word
+          StageGradientH(X, Y + H / 2 - 3, W, 6, 3, StageColor(ColR, ColG, ColB), StageColor(ColR, ColG, ColB), 0, Alpha);
+          StageGlow(X + W, Y + H / 2, 13, StageColor(ColR, ColG, ColB), 0.8 * Alpha);
+          StageDisc(X + W, Y + H / 2, 6, STAGE_WHITE, Alpha);
+        end
+      else
+        Renderer.DrawTexture(Tex_Lyric_Help_Bar);
     end;
   end;
 end;
@@ -1217,7 +1227,16 @@ begin
         ColB := ScreenJukebox.LyricHelper.B;
         Alpha := BarAlpha;
       end;
-      Renderer.DrawTexture(Tex_Lyric_Help_Bar);
+      if Theme.StageLook then
+        with Tex_Lyric_Help_Bar do
+        begin
+          // runs towards the first word
+          StageGradientH(X, Y + H / 2 - 3, W, 6, 3, StageColor(ColR, ColG, ColB), StageColor(ColR, ColG, ColB), 0, Alpha);
+          StageGlow(X + W, Y + H / 2, 13, StageColor(ColR, ColG, ColB), 0.8 * Alpha);
+          StageDisc(X + W, Y + H / 2, 6, STAGE_WHITE, Alpha);
+        end
+      else
+        Renderer.DrawTexture(Tex_Lyric_Help_Bar);
     end;
   end;
 end;

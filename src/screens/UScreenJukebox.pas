@@ -2751,6 +2751,12 @@ begin
         end;
       end;
     end;
+
+    // the outline of the selected entry belongs on top of its neighbours
+    if Theme.StageLook then
+      for I := 0 to 9 do
+        if Button[SongDescription[I]].Selected then
+          Button[SongDescription[I]].Draw;
   end
   else
     SongListVisible := false;

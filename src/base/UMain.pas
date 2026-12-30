@@ -68,6 +68,7 @@ procedure MainThreadExec(Proc: TMainThreadExecProc; Data: Pointer);
 implementation
 
 uses
+  UStage,
   math,
   UCommandLine,
   UCommon,
@@ -589,6 +590,10 @@ begin
           if (Event.type_ = SDL_KEYDOWN) and (Event.key._repeat <> 0) and
              ((Event.key.keysym.sym = SDLK_RETURN) or (Event.key.keysym.sym = SDLK_ESCAPE)) then
             Continue;
+
+          // a real key. The ones of TJoyController.SimulateKeyboard do not belong to a window
+          if (Event.type_ = SDL_KEYDOWN) and (Event.key.windowID <> 0) then
+            StageInputIsPad := false;
 
           if not Assigned(Display.NextScreen) then
           begin //drop input when changing screens
