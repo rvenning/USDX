@@ -23,7 +23,7 @@ compile() {
     -Fu. -Fubase -Fumedia -Fumenu -Fuscreens -Fuscreens/controllers -Fuscreens/views -FuwebSDK -Fulua -Fuplugins "-Fl$(W "$DLL_DIR")" "-FU$(W "$UNITS")" "-o$(W "$OUT_DIR")/ultrastardx.exe" ultrastardx.dpr > "$ROOT/build/fpc.log" 2>&1
 }
 # FPC sometimes crashes on incremental builds of circular units: build from scratch then
-if ! compile && { grep -qE "(Error|Fatal): " "$ROOT/build/fpc.log" && ! grep -q "raised exception internally\|Internal error\|Can't find unit" "$ROOT/build/fpc.log" || ! { rm -f "$UNITS"/*.ppu "$UNITS"/*.o; compile; }; }; then
+if ! compile && { grep -qE "(Error|Fatal): " "$ROOT/build/fpc.log" && ! grep -q "Incompatible types: got .T\|raised exception internally\|Internal error\|Can't find unit" "$ROOT/build/fpc.log" || ! { rm -f "$UNITS"/*.ppu "$UNITS"/*.o; compile; }; }; then
   grep -E " (Error|Fatal): " "$ROOT/build/fpc.log" | head -40; tail -5 "$ROOT/build/fpc.log"; exit 1
 fi
 unset MSYS2_ARG_CONV_EXCL

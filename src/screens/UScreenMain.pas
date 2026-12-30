@@ -71,6 +71,7 @@ var
 implementation
 
 uses
+  UScreenMainStage,
   UGraphic,
   UHelp,
   UIni,
@@ -256,10 +257,26 @@ begin
        * but I don't want to declare variables inside
        * functions like this one, called so many times
        *}
-      SDLK_DOWN: InteractInc;
-      SDLK_UP: InteractDec;
-      SDLK_RIGHT: InteractNext;
-      SDLK_LEFT: InteractPrev;
+      SDLK_DOWN:
+        if Theme.StageLook then
+          Interaction := MainStageMove(Interaction, 0, 1)
+        else
+          InteractInc;
+      SDLK_UP:
+        if Theme.StageLook then
+          Interaction := MainStageMove(Interaction, 0, -1)
+        else
+          InteractDec;
+      SDLK_RIGHT:
+        if Theme.StageLook then
+          Interaction := MainStageMove(Interaction, 1, 0)
+        else
+          InteractNext;
+      SDLK_LEFT:
+        if Theme.StageLook then
+          Interaction := MainStageMove(Interaction, -1, 0)
+        else
+          InteractPrev;
     end;
   end
   else // Key Up
@@ -277,8 +294,26 @@ begin
 end;
 
 constructor TScreenMain.Create;
+var
+  I: integer;
+  Tile: TMainTile;
 begin
   inherited Create;
+
+  if Theme.StageLook then
+  begin
+    // all entries are visible at once, see UScreenMainStage
+    SetLength(Theme.Main.ButtonCollection, 0);
+    Theme.Main.ButtonSolo.Parent    := 0;
+    Theme.Main.ButtonMulti.Parent   := 0;
+    Theme.Main.ButtonJukebox.Parent := 0;
+    Theme.Main.ButtonStat.Parent    := 0;
+    Theme.Main.ButtonEditor.Parent  := 0;
+    Theme.Main.ButtonOptions.Parent := 0;
+    Theme.Main.ButtonAbout.Parent   := 0;
+    Theme.Main.ButtonExit.Parent    := 0;
+  end;
+
 {**
  * Attention ^^:
  * New Creation Order needed because of LoadFromTheme
@@ -300,6 +335,18 @@ begin
   AddButton(Theme.Main.ButtonOptions);
   AddButton(Theme.Main.ButtonAbout);
   AddButton(Theme.Main.ButtonExit);
+
+  if Theme.StageLook then
+    for I := 0 to MAIN_TILES - 1 do
+    begin
+      Tile := MainStageTile(I);
+      Button[I].SelectH := Tile.H;
+      Button[I].SelectW := Tile.W;
+      Button[I].X := Tile.X;
+      Button[I].Y := Tile.Y;
+      Button[I].W := Tile.W;
+      Button[I].H := Tile.H;
+    end;
 
   Interaction := 0;
 
@@ -326,7 +373,13 @@ end;
 
 function TScreenMain.Draw: boolean;
 begin
-  Result := inherited Draw;
+  if Theme.StageLook then
+  begin
+    Result := DrawBG;
+    MainStageDraw(Interaction, Text[TextDescription].Text);
+  end
+  else
+    Result := inherited Draw;
 
   if not ScreenPopupError.Visible then
   begin

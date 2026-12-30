@@ -42,6 +42,7 @@ uses
   URenderer,
   USongs,
   UThemes,
+  UScreenScoreStage,
   UWebSDK,
   math,
   sdl2,
@@ -166,6 +167,8 @@ type
       TextPhrase_ActualValue: array[1..UIni.IMaxPlayerCount] of integer;
       TextGolden_ActualValue: array[1..UIni.IMaxPlayerCount] of integer;
 
+      Stage: TScoreStage; // results of themes with Look=Stage
+
       ButtonSend: array[1..UIni.IMaxPlayerCount] of integer;
       CurrentRound:          integer;
       StaticNavigate:       integer;
@@ -173,6 +176,7 @@ type
 
       procedure RefreshTexts;
       procedure ResetScores;
+      procedure DrawStage;
 
       procedure StartPreview;
       procedure StartVoice;
@@ -218,6 +222,7 @@ const
 implementation
 
 uses
+  UPath,
   UAvatars,
   UGraphic,
   UHelp,
@@ -837,6 +842,7 @@ var
   Col2: integer;
   ArrayStartModifier: integer;
 begin
+  Stage := TScoreStage.Create;
   inherited Create;
 
   LoadFromTheme(Theme.Score);
@@ -983,6 +989,7 @@ destructor TScreenScore.Destroy;
 var
   P, I, S: integer;
 begin
+  Stage.Free;
   for I := 1 to UIni.IMaxPlayerCount do
   begin
     Tex_Score_NoteBarLevel_Dark[I].Free;
@@ -1339,6 +1346,7 @@ begin
   BarGolden_EaseOut_Step := 1;
 
   BarTime := SDL_GetTicks();
+  Stage.Restart;
 end;
 
 procedure TScreenScore.onShowFinish;
@@ -1353,6 +1361,41 @@ begin
   end;
 
   BarTime := SDL_GetTicks();
+  Stage.Restart;
+end;
+
+procedure TScreenScore.DrawStage;
+var
+  I, First, Last: integer;
+  Cover: IPath;
+  Rounds: boolean;
+begin
+  // the player skipped the animation, see ParseInput
+  if ShowFinish and (BarTime = 0) then
+    Stage.Skip;
+  FinishScreenDraw := ShowFinish and Stage.Finished;
+
+  First := 0;
+  Last := PlayersPlay - 1;
+  if (Screens = 2) and (PlayersPlay > 3) then
+  begin
+    // half of the players on each screen
+    First := (ScreenAct - 1) * (PlayersPlay div 2);
+    Last := First + PlayersPlay div 2 - 1;
+  end;
+
+  Rounds := ScreenSong.Mode = smMedley;
+  Cover := PATH_NONE;
+  if not Rounds and CurrentSong.Cover.IsSet then
+    Cover := CurrentSong.Path.Append(CurrentSong.Cover);
+
+  DrawBG;
+  if Text[TextTitle].Visible then
+    Stage.Draw(First, Last, Language.Translate('SONG_SCORE'), Text[TextTitle].Text, Text[TextArtist].Text, Cover, Rounds)
+  else
+    Stage.Draw(First, Last, Language.Translate('SONG_SCORE'), Text[TextArtist].Text, '', Cover, Rounds);
+  for I := 0 to High(Button) do
+    Button[I].Draw;
 end;
 
 function TScreenScore.Draw: boolean;
@@ -1397,6 +1440,13 @@ begin
   player[5].ScoreTotalInt  := 10000;
 
   }
+
+  if Theme.StageLook then
+  begin
+    DrawStage;
+    Result := true;
+    Exit;
+  end;
 
   if (ScreenSong.Mode = smMedley) then
     BarTime := 0;

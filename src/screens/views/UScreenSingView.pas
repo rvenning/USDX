@@ -216,6 +216,7 @@ var
 implementation
 
 uses
+  UStage,
   Classes,
   Math,
   UDatabase,
@@ -1219,6 +1220,9 @@ begin
   SetLength(QuadList, NumQuads);
   I := 0;
 
+  if Theme.StageLook then
+    StageRect(x, y, w, h, h / 2, STAGE_LINE, 0.55);
+
   // draw sentence boxes
   for CurrentTrack := 0 to High(CurrentSong.Tracks) do //for P1 of duet or solo lyrics, P2 of duet,..
   begin
@@ -1263,6 +1267,17 @@ begin
   QuadList[I].ColG := Theme.Sing.StaticTimeProgress.ColG;
   QuadList[I].ColB := Theme.Sing.StaticTimeProgress.ColB;
   QuadList[I].Alpha := 1;
+  if Theme.StageLook then
+  begin
+    // the empty last quad is the progress, drawn with round ends
+    SetLength(QuadList, I);
+    Renderer.DrawQuads(QuadList);
+    br := Min(br, w);
+    StageRect(x, y, Max(StageW(h), br), h, h / 2, STAGE_CORAL, 0.95);
+    StageGlow(x + br, y + h / 2, h * 3, STAGE_CORAL, 0.7);
+    StageDisc(x + br, y + h / 2, h * 0.95, STAGE_WHITE);
+    Exit;
+  end;
   Renderer.DrawQuads(QuadList);
 end;
 
