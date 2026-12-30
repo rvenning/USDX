@@ -15,7 +15,12 @@ WORK="$ROOT/build/gh"
 DIST="$ROOT/build/dist"
 STEP="${1:-all}"
 
-ucrt() { MSYSTEM=UCRT64 "$MSYS2/usr/bin/bash.exe" -lc "set -e; cd '$WORK'; $1"; }
+# Git Bash passes hardly any environment variables to the bash of MSYS2 (cmake then does not know the CPU),
+# a Windows program in between avoids that
+ucrt() {
+	printf "set -e\ncd '%s'\n%s\n" "$WORK" "$1" > "$ROOT/build/gh-step.sh"
+	MSYSTEM=UCRT64 cmd //d //c "$(cygpath -w "$MSYS2/usr/bin/bash.exe") -l $(cygpath -m "$ROOT/build/gh-step.sh")"
+}
 
 [ -z "$(git -C "$ROOT" status --porcelain)" ] || { echo "commit your changes first, only the committed state is built"; exit 1; }
 REV="$(git -C "$ROOT" rev-parse HEAD)"
