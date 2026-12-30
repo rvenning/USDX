@@ -70,6 +70,7 @@ function  StageAspect: single;             // width/height of a visual square on
 function  StageW(Height: single): single;  // width of a square with this height
 function  StageMix(const A, B: TRGB; T: single): TRGB;
 function  StageColor(R, G, B: single): TRGB;
+function  StageTextOn(const Back: TRGB): TRGB; // white or dark, whatever is readable on this color
 
 { animation }
 function  Approach(Current, Target, Speed: single): single;
@@ -194,6 +195,14 @@ begin
   Result.R := R;
   Result.G := G;
   Result.B := B;
+end;
+
+function StageTextOn(const Back: TRGB): TRGB;
+begin
+  if 0.2126 * Power(Clamp01(Back.R), 2.2) + 0.7152 * Power(Clamp01(Back.G), 2.2) + 0.0722 * Power(Clamp01(Back.B), 2.2) > 0.36 then
+    Result := STAGE_INK
+  else
+    Result := STAGE_WHITE;
 end;
 
 function Clamp01(T: single): single;
@@ -353,11 +362,23 @@ end;
 
 { shapes }
 
+// Enters the part of a rounded rectangle without its corners into the depth buffer,
+// it covers what is drawn later at a lower z. Nothing is visible of it.
+procedure Solid(X, Y, W, H, RX, RY: single);
+begin
+  if StageZ <= 0 then
+    Exit;
+  RX := Min(RX, W / 2) * 0.3; // the corner of the inner rectangle lies on the arc
+  RY := Min(RY, H / 2) * 0.3;
+  Renderer.DrawQuad(X + RX, Y + RY, StageZ, W - 2 * RX, H - 2 * RY, 0, 0, 0, 0);
+end;
+
 procedure StageGradient(X, Y, W, H, Radius: single; const Top, Bottom: TRGB; AlphaTop, AlphaBottom: single);
 begin
   if DiscTex = nil then
     LoadShapes;
   NineSlice(DiscTex, X, Y, W, H, StageW(Radius), Radius, Top, Top, Bottom, Bottom, AlphaTop, AlphaTop, AlphaBottom, AlphaBottom);
+  Solid(X, Y, W, H, StageW(Radius), Radius);
 end;
 
 procedure StageGradientH(X, Y, W, H, Radius: single; const Left, Right: TRGB; AlphaLeft, AlphaRight: single);
@@ -365,6 +386,7 @@ begin
   if DiscTex = nil then
     LoadShapes;
   NineSlice(DiscTex, X, Y, W, H, StageW(Radius), Radius, Left, Right, Left, Right, AlphaLeft, AlphaRight, AlphaLeft, AlphaRight);
+  Solid(X, Y, W, H, StageW(Radius), Radius);
 end;
 
 procedure StageRect(X, Y, W, H, Radius: single; const Col: TRGB; Alpha: single);

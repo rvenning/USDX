@@ -1388,8 +1388,11 @@ begin
   // Upload our vertex data to the GPU
   UploadArray(Bytes);
 
-  // Draw elements
+  // Soft edges must not hide what is drawn later at a lower z: meshes are tested
+  // against the depth buffer but do not write to it (see Solid in UStage)
+  glDepthMask(GL_FALSE);
   glDrawArrays(GL_TRIANGLES, VBOCursor div VERTEX_STRIDE, Count);
+  glDepthMask(GL_TRUE);
 
   // see DrawTriangles
   EquivalentQuads := Bytes div QUAD_STRIDE_BYTES;

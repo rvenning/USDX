@@ -674,8 +674,14 @@ begin
     end;
 
     if TextureSBG.Panel then // only the value has a background, e.g. in the editor
-      StageRect(TextureSBG.X, TextureSBG.Y, TextureSBG.W, TextureSBG.H, 4,
-        StageColor(TextureSBG.ColR * TextureSBG.Int, TextureSBG.ColG * TextureSBG.Int, TextureSBG.ColB * TextureSBG.Int), 1)
+    begin
+      StageZ := TextureSBG.Z;
+      StageRect(TextureSBG.X, TextureSBG.Y, TextureSBG.W, TextureSBG.H, Min(8, TextureSBG.H * 0.3),
+        StageColor(TextureSBG.ColR * TextureSBG.Int, TextureSBG.ColG * TextureSBG.Int, TextureSBG.ColB * TextureSBG.Int), 1);
+      if SelectBool then
+        StageOutline(TextureSBG.X, TextureSBG.Y, TextureSBG.W, TextureSBG.H, Min(8, TextureSBG.H * 0.3), 1.6, STAGE_WHITE, 0.85);
+      StageZ := 0;
+    end
     else if SelectBool or not ColorizedSBG then
     begin
       Renderer.DrawTexture(TextureSBG);
