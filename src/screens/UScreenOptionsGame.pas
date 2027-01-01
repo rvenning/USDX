@@ -299,6 +299,8 @@ procedure TScreenOptionsGame.ReloadSongMenu;
 begin
   if (Ini.Sorting <> old_Sorting) or (Ini.Tabs <> old_Tabs) or (old_SongMenu <> Ini.SongMenu) then
   begin
+    if Ini.Sorting <> old_Sorting then
+      Ini.SortReversed := false;
     Ini.TabsAtStartup := Ini.Tabs;
     Theme.ThemeSongReload;
     ScreenSong.Free;

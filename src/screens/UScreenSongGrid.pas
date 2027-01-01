@@ -52,6 +52,7 @@ type
       Glow:       TRGB;
       ScoreSong, ScoreLevel, ScoreSite: integer;
       ScoreTime:  double;
+      SortingX, ChoiceW: single; // where the header can be clicked
       Bars:       array[0..23] of single;
 
       function MaxScroll: single;
@@ -77,6 +78,8 @@ type
       procedure Wheel(Rows: integer);
       procedure SelectedByMouse;
       function  OnSingers(X, Y: integer): boolean;
+      function  OnSorting(X, Y: integer): boolean;
+      function  OnChoice(X, Y: integer): boolean;
       function  Columns: integer;
       function  VisibleRows: integer;
   end;
@@ -96,6 +99,8 @@ uses
   UPath,
   UPlaylist,
   UScreenSong,
+  UScreenSongFilter,
+  USongTraits,
   USong,
   USongs,
   UThemes,
@@ -418,15 +423,53 @@ var
   I, J: integer;
 begin
   S := Language.Translate('SING_SONG_SELECTION');
-  if (CatSongs.CatNumShow <> -1) and (ScreenSong.Text[ScreenSong.TextCat].Text <> '') then
-    S := ScreenSong.Text[ScreenSong.TextCat].Text;
-  StageText(GRID_X, 22, 36, S, STAGE_TEXT, 1, taLeft, true, PanelX - GRID_X - 110);
+  ChoiceW := 0;
+  if (CatSongs.CatNumShow = -2) and CatSongs.Choice.Active then
+  begin
+    // everything that is filtered, and how to get all songs back
+    StageText(GRID_X, 15, 21, S, STAGE_MUTED, 1, taLeft, true, 300);
+    S := SongChoiceCaption;
+    // the sorting is to the right, its place is that of the last frame
+    W := StageHint(0, 45, 'Esc', 'B', Language.Translate('SONG_FILTER_ALL'), 0) + StageW(20);
+    if SortingX > GRID_X + 250 then
+      W := SortingX - GRID_X - W
+    else
+      W := PanelX - GRID_X - 200 - W;
+    W := Min(W, StageTextWidth(16, S, true) + StageW(20));
+    StageRect(GRID_X, 41, W, 25, 12.5, STAGE_CORAL, 0.9);
+    StageText(GRID_X + StageW(10), 44.5, 16, S, STAGE_WHITE, 1, taLeft, true, W - StageW(18));
+    X := GRID_X + W + StageW(10);
+    ChoiceW := W + StageW(10) + StageHint(X, 44, 'Esc', 'B', Language.Translate('SONG_FILTER_ALL'), 1);
+  end
+  else
+  begin
+    if (CatSongs.CatNumShow <> -1) and (ScreenSong.Text[ScreenSong.TextCat].Text <> '') then
+      S := ScreenSong.Text[ScreenSong.TextCat].Text;
+    StageText(GRID_X, 22, 36, S, STAGE_TEXT, 1, taLeft, true, PanelX - GRID_X - 200);
+  end;
 
   if Count > 0 then
   begin
     S := IntToStr(Selected + 1) + ' / ' + IntToStr(Count);
     if (Ini.Sorting >= 0) and (Ini.Sorting <= High(ISortingTranslated)) then
-      StageText(PanelX - StageW(24), 47, 14, ISortingTranslated[Ini.Sorting], STAGE_MUTED, 0.9, taRight);
+    begin
+      if ScreenSong.CanFilter then
+      begin
+        SortingX := PanelX - StageW(24) - StageTextWidth(15, SongSortingCaption, true) - StageW(8);
+        // the width of the key is not known before it is drawn
+        if StageInputIsPad then
+          SortingX := SortingX - StageKey(SortingX, 50, 'L', 'LB', 0)
+        else
+          SortingX := SortingX - StageKey(SortingX, 50, 'L', '', 0);
+        if StageInputIsPad then
+          StageKey(SortingX, 50, 'L', 'LB')
+        else
+          StageKey(SortingX, 50, 'L', '');
+        StageText(PanelX - StageW(24), 51, 15, SongSortingCaption, STAGE_TEXT, 0.95, taRight, true);
+      end
+      else
+        StageText(PanelX - StageW(24), 47, 14, ISortingTranslated[Ini.Sorting], STAGE_MUTED, 0.9, taRight);
+    end;
     StageText(PanelX - StageW(24), 27, 19, S, STAGE_TEXT, 0.95, taRight, true);
   end;
 
@@ -651,7 +694,14 @@ begin
   S := Song.Artist;
   if Song.Year <> 0 then
     S := S + ', ' + IntToStr(Song.Year);
-  StageText(X + Shift, Y, 18, S, STAGE_MUTED, PanelIn, taLeft, false, W);
+  StageText(X + Shift, Y, 18, S, STAGE_MUTED, PanelIn, taLeft, false, W - Ord(Song.Difficulty > 0) * StageW(MAX_STARS * 14 + 8));
+  // how difficult it is to sing
+  if Song.Difficulty > 0 then
+    for I := 1 to MAX_STARS do
+      if I <= DifficultyStars(Song.Difficulty) then
+        StageStar(X + W - StageW((MAX_STARS - I) * 14 + 7), Y + 9, 6.5, STAGE_AMBER, PanelIn)
+      else
+        StageDisc(X + W - StageW((MAX_STARS - I) * 14 + 7), Y + 9, 2, STAGE_MUTED, 0.6 * PanelIn);
   Y := Y + 27;
 
   BX := X;
@@ -796,7 +846,7 @@ begin
     Exit;
   X := PanelX;
   if StageInputIsPad then
-    X := X + StageKey(X, Y, 'N', 'LB') + StageW(8)
+    X := X + StageKey(X, Y, 'N', 'RB') + StageW(8)
   else
     X := X + StageKey(X, Y, 'N', '') + StageW(8);
   W := (PanelX + PanelW - X) / Count_;
@@ -822,6 +872,16 @@ end;
 function TSongGrid.OnSingers(X, Y: integer): boolean;
 begin
   Result := (X >= PanelX) and (X < PanelX + PanelW) and (Y >= 556) and (Y < 592);
+end;
+
+function TSongGrid.OnSorting(X, Y: integer): boolean;
+begin
+  Result := (Count > 0) and (X >= SortingX) and (X < PanelX - 10) and (Y >= 44) and (Y < 76);
+end;
+
+function TSongGrid.OnChoice(X, Y: integer): boolean;
+begin
+  Result := (X >= GRID_X) and (X < GRID_X + ChoiceW) and (Y >= 38) and (Y < 72);
 end;
 
 procedure TSongGrid.DrawMessage;

@@ -132,9 +132,17 @@ begin
           begin
             //ScreenSong.UnLoadDetailedCover;
             Button[0].Text[0].Text := '';
-            CatSongs.SetFilter('', fltAll);
+            // the other filters stay, unless they hide everything
+            if (CatSongs.SetFilter('', fltAll) = 0) and CatSongs.Choice.Active then
+            begin
+              CatSongs.Choice.Clear;
+              CatSongs.SetFilter('', fltAll);
+            end;
             ScreenSong.NextRandomSearchIdx := CatSongs.VisibleSongs;
-            SetTextFound(0);
+            if CatSongs.Choice.Active then
+              SetTextFound(CatSongs.VisibleSongs)
+            else
+              SetTextFound(0);
           end;
         end;
 
@@ -226,10 +234,18 @@ begin
   //Reset Screen if no Old Search is Displayed
   if (CatSongs.CatNumShow <> -2) then
   begin
+    CatSongs.Choice.Clear;
     SelectsS[0].SetSelectOpt(0);
 
     Button[0].Text[0].Text := '';
     Text[0].Text := Theme.SongJumpto.NoSongsFound;
+  end
+  else
+  begin
+    // the filter may have been changed without this menu
+    Button[0].Text[0].Text := CatSongs.SearchText;
+    fVisSongs := CatSongs.VisibleSongs;
+    Text[0].Text := Format(Theme.SongJumpto.SongsFound, [fVisSongs]);
   end;
 
   //Select Input
@@ -260,7 +276,10 @@ begin
     Text[0].Text := Format(Theme.SongJumpto.SongsFound, [Count]);
 
     //Set CatTopLeftText
-    ScreenSong.ShowCatTLCustom(Format(Theme.SongJumpto.CatText, [Button[0].Text[0].Text]));
+    if (Length(Button[0].Text[0].Text) = 0) then
+      ScreenSong.HideCatTL
+    else
+      ScreenSong.ShowCatTLCustom(Format(Theme.SongJumpto.CatText, [Button[0].Text[0].Text]));
   end;
 
   //Set visSongs

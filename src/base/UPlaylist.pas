@@ -84,6 +84,7 @@ type
 
       procedure   RestoreSongOrder;
       procedure   SongListReloaded;
+      procedure   SongListSorted;
       procedure   SetPlayList(Index: Integer; SongID: Integer = -1);
       procedure   UnsetPlaylist;
 
@@ -354,6 +355,8 @@ begin
     SongOrderDirty := False;
 
   ScreenSong.SyncCoversToSongs;
+
+  CatSongs.Choice.Clear;
 
   //Hide all Songs
   for I := 0 to high(CatSongs.Song) do
@@ -775,6 +778,13 @@ begin
     SetLength(Playlists[I].Items, 0);
     LoadPlayList(I, Playlists[I].Filename);
   end;
+end;
+
+// CatSongs was sorted in another way, the songs are the same
+procedure TPlayListManager.SongListSorted;
+begin
+  SongOrderDirty := False;
+  ReindexAllPlaylists;
 end;
 
 procedure TPlayListManager.RestoreSongOrder;

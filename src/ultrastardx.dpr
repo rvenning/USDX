@@ -300,6 +300,8 @@ uses
   UScreenSongGrid         in 'screens\UScreenSongGrid.pas',
   UScreenSongSingers      in 'screens\UScreenSongSingers.pas',
   USingers                in 'base\USingers.pas',
+  UScreenSongFilter       in 'screens\UScreenSongFilter.pas',
+  USongTraits             in 'base\USongTraits.pas',
   UScreenMainStage  in 'screens\UScreenMainStage.pas',
   UScreenScoreStage in 'screens\UScreenScoreStage.pas',
   UScreenSingController   in 'screens\controllers\UScreenSingController.pas',

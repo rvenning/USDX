@@ -54,6 +54,7 @@ uses
   UTime,
   UUnicodeStringHelper,
   UScreenSongGrid,
+  UScreenSongFilter,
   UScreenSongSingers,
   sdl2,
   SysUtils;
@@ -71,6 +72,7 @@ type
       Equalizer: Tms_Equalizer;
       Grid: TSongGrid;
       Singers: TSongSingers;
+      Filter:  TSongFilterPanel;
 
       PreviewOpened: Integer; // interaction of the Song that is loaded for preview music
                               // -1 if nothing is opened
@@ -304,6 +306,10 @@ type
       //procedures for Menu
       procedure StartSong;
       function CanChangeSingers: boolean;
+      function CanFilter: boolean;
+      // shows the songs of CatSongs.Choice and the search, sorted again if wanted
+      procedure ApplySongChoice(Resort: boolean);
+      procedure OpenSearch;
       function SelectedIsDuet: boolean;
       function SelectedDuetName(Track: integer): UTF8String;
       procedure OpenEditor;
@@ -606,7 +612,10 @@ begin
 
   if State.SearchActive then
   begin
-    ScreenSongJumpto.ReapplyFilter;
+    if CatSongs.Choice.Active then
+      ApplySongChoice(false)
+    else
+      ScreenSongJumpto.ReapplyFilter;
     if (Target <> -1) and CatSongs.Song[Target].Visible then
       SkipTo(CatSongs.VisibleIndex(Target), Target, CatSongs.VisibleSongs);
   end
@@ -915,6 +924,11 @@ begin
   begin
     Result := Singers.ParseInput(PressedKey, CharCode, PressedDown);
     Exit;
+  end
+  else if Filter.Visible then
+  begin
+    Result := Filter.ParseInput(PressedKey, CharCode, PressedDown);
+    Exit;
   end;
 
   if (PressedDown) then
@@ -1155,6 +1169,16 @@ begin
           Exit;
         end;
 
+      SDLK_L, SDLK_F14: // sort and filter. F14: shoulder button of a controller
+        begin
+          if CanFilter then
+          begin
+            CloseMessage;
+            Filter.Open;
+          end;
+          Exit;
+        end;
+
       SDLK_J: //Show Jumpto Menu
         begin
           if (Songs.SongList.Count > 0) and (FreeListMode) then
@@ -1340,6 +1364,8 @@ begin
           if (FreeListMode) then
           begin
             Fix := true;
+
+            CatSongs.Choice.Clear;
 
             //On Escape goto Cat-List Hack
             if (Ini.Tabs = 1) and (CatSongs.CatNumShow <> -1) then
@@ -1700,6 +1726,11 @@ begin
     Result := Singers.ParseMouse(MouseButton, BtnDown, X, Y);
     exit;
   end
+  else if Filter.Visible then
+  begin
+    Result := Filter.ParseMouse(MouseButton, BtnDown, X, Y);
+    exit;
+  end
   else // no extension visible
   begin
 
@@ -1864,6 +1895,10 @@ begin
     Grid.Wheel(-1)
   else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanChangeSingers and Grid.OnSingers(X, Y) then
     Singers.Open
+  else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanFilter and Grid.OnSorting(X, Y) then
+    Filter.Open
+  else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanFilter and Grid.OnChoice(X, Y) then
+    ParseInput(SDLK_ESCAPE, 0, true)
   else if not BtnDown or (MouseButton = SDL_BUTTON_LEFT) then
   begin
     Song := Grid.SongAt(X, Y);
@@ -2029,6 +2064,7 @@ destructor TScreenSong.Destroy;
 begin
   Grid.Free;
   Singers.Free;
+  Filter.Free;
   inherited;
 end;
 
@@ -2043,6 +2079,7 @@ begin
 
   Grid := TSongGrid.Create;
   Singers := TSongSingers.Create;
+  Filter := TSongFilterPanel.Create;
   LoadFromTheme(Theme.Song);
 
   TextArtist := AddText(Theme.Song.TextArtist);
@@ -3303,6 +3340,15 @@ begin
     Mode := smNormal;
 
   Singers.Cancel;
+  Filter.Cancel;
+
+  // parties and the jukebox start with all songs
+  if (CatSongs.CatNumShow = -2) and CatSongs.Choice.Active and
+      (Party.bPartyGame or (Mode <> smNormal) or not SongMenuIsGrid) then
+  begin
+    CatSongs.Choice.Clear;
+    ApplySongChoice(false);
+  end;
 
   // The player-selection screen normally initializes Player. When players are
   // selected after the song, however, the song screen is shown first.
@@ -3430,7 +3476,9 @@ begin
     ScreenSongJumpto.Draw;
   end
   else if Singers.Visible then
-    Singers.Draw;
+    Singers.Draw
+  else if Filter.Visible then
+    Filter.Draw;
 end;
 
 function TScreenSong.FinishedMusic: boolean;
@@ -4509,6 +4557,81 @@ function TScreenSong.CanChangeSingers: boolean;
 begin
   // the teams of a party are fixed and nobody sings in the jukebox
   Result := SongMenuIsGrid and (Mode in [smNormal, smMedley]) and not Party.bPartyGame;
+end;
+
+function TScreenSong.CanFilter: boolean;
+begin
+  // a medley and the jukebox keep indices into the list of songs
+  Result := SongMenuIsGrid and FreeListMode and (Mode = smNormal) and not Party.bPartyGame and CanReloadSongs and
+      (Songs.SongList.Count > 0);
+end;
+
+procedure TScreenSong.OpenSearch;
+begin
+  ScreenSongJumpto.Visible := true;
+end;
+
+procedure TScreenSong.ApplySongChoice(Resort: boolean);
+var
+  Current: TSong;
+  I, Target: integer;
+  Previewed: boolean;
+begin
+  Current := nil;
+  if InRange(Interaction, 0, High(CatSongs.Song)) then
+    Current := CatSongs.Song[Interaction];
+  Previewed := (PreviewOpened >= 0) and (PreviewOpened = Interaction);
+
+  // with categories the list is made again when the panel is closed
+  if Resort and (Ini.Tabs = 0) then
+  begin
+    CatSongs.Refresh;
+    SyncCoversToSongs;
+    PlaylistMan.SongListSorted;
+    ResetRandomSongState;
+  end;
+  CatSongs.SetFilter(CatSongs.SearchText, CatSongs.SearchType);
+  if PlaylistMan.CurPlayList <> -1 then
+    PlaylistMan.UnsetPlaylist;
+  NextRandomSearchIdx := CatSongs.VisibleSongs;
+  if Trim(CatSongs.SearchText) = '' then
+    HideCatTL
+  else
+    ShowCatTLCustom(Format(Theme.SongJumpto.CatText, [CatSongs.SearchText]));
+
+  // stay at the song if it is still there
+  Target := -1;
+  for I := 0 to High(CatSongs.Song) do
+    if CatSongs.Song[I].Visible and ((Target < 0) or (CatSongs.Song[I] = Current)) then
+    begin
+      Target := I;
+      if CatSongs.Song[I] = Current then
+        Break;
+    end;
+  if Target >= 0 then
+  begin
+    SkipTo(CatSongs.VisibleIndex(Target), Target, CatSongs.VisibleSongs);
+    Interaction := Target;
+    FixSelected;
+  end
+  else
+    Interaction := 0;
+  SetScrollRefresh;
+
+  if (Target >= 0) and (CatSongs.Song[Target] = Current) then
+  begin
+    if Previewed then
+      PreviewOpened := Target;
+  end
+  else
+  begin
+    OnSongDeSelect;
+    if Target >= 0 then
+    begin
+      ChangeMusic;
+      OnSongSelect;
+    end;
+  end;
 end;
 
 function TScreenSong.SelectedIsDuet: boolean;

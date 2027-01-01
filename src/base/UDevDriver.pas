@@ -31,6 +31,7 @@ implementation
 
 uses
   UPitchTracker,
+  USongTraits,
   {$IFDEF MSWINDOWS}
   Windows,
   {$ENDIF}
@@ -204,7 +205,11 @@ begin
   S := Format('interaction=%d', [Display.CurrentScreen^.Interaction]);
   if Display.CurrentScreen = @ScreenSong then
     S := S + Format(' screen=song visible=%d artist="%s" title="%s"', [CatSongs.VisibleSongs,
-        CatSongs.Song[ScreenSong.Interaction].Artist, CatSongs.Song[ScreenSong.Interaction].Title]);
+        CatSongs.Song[ScreenSong.Interaction].Artist, CatSongs.Song[ScreenSong.Interaction].Title]) +
+        Format(' sort=%s/%d show=%d value=%.3f stars=%d genre="%s" year=%d', [ISorting[Ini.Sorting], Ord(Ini.SortReversed),
+        CatSongs.CatNumShow, CatSongs.Song[ScreenSong.Interaction].Difficulty,
+        DifficultyStars(CatSongs.Song[ScreenSong.Interaction].Difficulty),
+        CatSongs.Song[ScreenSong.Interaction].Genre, CatSongs.Song[ScreenSong.Interaction].Year]);
   if (Display.CurrentScreen = @ScreenSing) or (Display.CurrentScreen = @ScreenScore) then
     for I := 0 to PlayersPlay-1 do
       S := S + Format(' P%d=%d/%d/%d', [I+1, Player[I].ScoreInt, Player[I].ScoreGoldenInt, Player[I].ScoreLineInt]);

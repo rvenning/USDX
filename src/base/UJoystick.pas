@@ -1258,8 +1258,9 @@ begin
       SDL_CONTROLLER_BUTTON_B: Key := SDLK_ESCAPE;
       SDL_CONTROLLER_BUTTON_Y: Key := SDLK_m;
       SDL_CONTROLLER_BUTTON_X: Key := SDLK_r;
-      // no key of a keyboard, only the song selection knows it
-      SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: Key := SDLK_F13;
+      // no keys of a keyboard, only the song selection knows them
+      SDL_CONTROLLER_BUTTON_LEFTSHOULDER: Key := SDLK_F14;
+      SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: Key := SDLK_F13;
       otherwise Result := false;
     end;
   end;

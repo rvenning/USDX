@@ -169,6 +169,7 @@ type
       Tabs:           integer;
       TabsAtStartup:  integer; // Tabs at Startup fix
       Sorting:        integer;
+      SortReversed:   boolean;
       ShowScores:     integer;
       ShowWebScore:   integer;
       Debug:          integer;
@@ -339,6 +340,7 @@ type
       procedure SaveJukeboxSongMenu;
       procedure SaveWebcamSettings();
       procedure SaveNumberOfPlayers;
+      procedure SaveSorting;
       procedure SaveSingTimebarMode;
       procedure SaveJukeboxTimebarMode;
 
@@ -383,12 +385,12 @@ const
   ITabs:        array[0..1] of UTF8String = ('Off', 'On');
 
 const
-  ISorting:      array[0..10] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Year Reversed', 'Decade', 'Playlist');
+  ISorting:      array[0..11] of UTF8String = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Year Reversed', 'Decade', 'Difficulty', 'Playlist');
   ISongMenuMode: array[0..3] of UTF8String = ('Roulette', 'Chessboard', 'List', 'Grid');
   IPitchFeedback: array[0..1] of UTF8String = ('Orb', 'Classic');
 
 type
-  TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sArtist2, sYear, sYearReversed, sDecade);
+  TSortingType = (sEdition, sGenre, sLanguage, sFolder, sTitle, sArtist, sArtist2, sYear, sYearReversed, sDecade, sDifficulty);
 
 const
   IShowScores:       array[0..2] of UTF8String  = ('Off', 'When exists', 'On');
@@ -521,7 +523,7 @@ var
   IPitchFeedbackTranslated:    array[0..1] of UTF8String  = ('Orb', 'Classic');
 
   //ISortingTranslated:          array[0..9] of UTF8String  = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Decade', 'Playlist');
-  ISortingTranslated:          array[0..9] of UTF8String  = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Year Reversed', 'Decade');
+  ISortingTranslated:          array[0..10] of UTF8String  = ('Edition', 'Genre', 'Language', 'Folder', 'Title', 'Artist', 'Artist2', 'Year', 'Year Reversed', 'Decade', 'Difficulty');
 
   IShowScoresTranslated:       array[0..2] of UTF8String  = ('Off', 'WhenExists', 'On');
 
@@ -760,7 +762,8 @@ begin
   ISortingTranslated[7]               := ULanguage.Language.Translate('OPTION_VALUE_YEAR');
   ISortingTranslated[8]               := ULanguage.Language.Translate('OPTION_VALUE_YEAR_REVERSED');
   ISortingTranslated[9]               := ULanguage.Language.Translate('OPTION_VALUE_DECADE');
-  //ISortingTranslated[10]               := ULanguage.Language.Translate('OPTION_VALUE_PLAYLIST');
+  ISortingTranslated[10]              := ULanguage.Language.Translate('OPTION_VALUE_DIFFICULTY');
+  //ISortingTranslated[11]               := ULanguage.Language.Translate('OPTION_VALUE_PLAYLIST');
 
   IShowScoresTranslated[0]            := ULanguage.Language.Translate('OPTION_VALUE_OFF');
   IShowScoresTranslated[1]            := ULanguage.Language.Translate('OPTION_VALUE_WHENEXIST');
@@ -1845,6 +1848,7 @@ begin
 
   // Song Sorting
   Sorting := ReadArrayIndex(ISorting, IniFile, 'Game', 'Sorting', Ord(sArtist));
+  SortReversed := IniFile.ReadBool('Game', 'SortReversed', false);
 
   // Show Score
   ShowScores := ReadArrayIndex(IShowScores, IniFile, 'Game', 'ShowScores', IGNORE_INDEX, 'On');
@@ -2177,6 +2181,7 @@ begin
 
     // Sorting
     IniFile.WriteString('Game', 'Sorting', ISorting[Sorting]);
+    IniFile.WriteBool('Game', 'SortReversed', SortReversed);
 
     // Show Scores
     IniFile.WriteString('Game', 'ShowScores', IShowScores[ShowScores]);
@@ -2608,6 +2613,19 @@ begin
   try
     // Players
     IniFile.WriteString('Game', 'Players', IPlayers[Players]);
+  finally
+    IniFile.Free;
+  end;
+end;
+
+procedure TIni.SaveSorting;
+var
+  IniFile: TIniFile;
+begin
+  IniFile := TSafeIniFile.Create(Filename.ToNative, 'TIni.SaveSorting');
+  try
+    IniFile.WriteString('Game', 'Sorting', ISorting[Sorting]);
+    IniFile.WriteBool('Game', 'SortReversed', SortReversed);
   finally
     IniFile.Free;
   end;
