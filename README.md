@@ -19,6 +19,7 @@ The songs and covers in the pictures are made up. No songs are included with the
 
 ## What is new
 - **Cover grid:** the song selection is a smoothly scrolling grid of covers with a preview beside it
+- **Headliner:** a career for one singer, press H in the main menu. Choose your set for each crowd, sing your way through 12 gigs with your own songs, and risk an encore. You are measured against your own usual level
 - **Song queue:** press U in the song selection to queue songs with their singers. "Up next" shows who takes which microphone. Guests can add songs with their phones by scanning a QR code, also while somebody sings
 - **Leaderboard:** press B in the song selection to see who leads tonight, who beats their own usual score and who is best of all time. Every singer has a page with best songs, progress and strongest genre. Guests see the leaderboard on their phones too
 - **Top 5 and personal bests:** every song shows its five best singers, and after a song everybody sees what they achieved
@@ -87,6 +88,7 @@ Where to find the new parts:
 | What | Where |
 |---|---|
 | Drawing toolkit of the new look | [`src/base/UStage.pas`](https://github.com/rvenning/USDX/blob/encore/src/base/UStage.pas) |
+| Headliner: rules, live gig, screens | [`src/base/UCareer.pas`](https://github.com/rvenning/USDX/blob/encore/src/base/UCareer.pas), [`src/screens/UCareerStage.pas`](https://github.com/rvenning/USDX/blob/encore/src/screens/UCareerStage.pas), [`src/screens/UScreenCareer.pas`](https://github.com/rvenning/USDX/blob/encore/src/screens/UScreenCareer.pas) |
 | Leaderboard, singer pages, finale | [`src/base/URanking.pas`](https://github.com/rvenning/USDX/blob/encore/src/base/URanking.pas), [`src/screens/UScreenSongBoard.pas`](https://github.com/rvenning/USDX/blob/encore/src/screens/UScreenSongBoard.pas), [`src/screens/UScreenSinger.pas`](https://github.com/rvenning/USDX/blob/encore/src/screens/UScreenSinger.pas), [`src/screens/UScreenFinale.pas`](https://github.com/rvenning/USDX/blob/encore/src/screens/UScreenFinale.pas) |
 | Cover grid and cover cache | [`src/screens/UScreenSongGrid.pas`](https://github.com/rvenning/USDX/blob/encore/src/screens/UScreenSongGrid.pas), [`src/base/UCoverCache.pas`](https://github.com/rvenning/USDX/blob/encore/src/base/UCoverCache.pas) |
 | Pitch tracker and the moving dot | [`src/base/UPitchTracker.pas`](https://github.com/rvenning/USDX/blob/encore/src/base/UPitchTracker.pas), [`src/base/USingPitchView.pas`](https://github.com/rvenning/USDX/blob/encore/src/base/USingPitchView.pas) |
