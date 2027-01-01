@@ -19,6 +19,7 @@ The songs and covers in the pictures are made up. No songs are included with the
 
 ## What is new
 - **Cover grid:** the song selection is a smoothly scrolling grid of covers with a preview beside it
+- **Song queue:** press U in the song selection to queue songs with their singers. "Up next" shows who takes which microphone. Guests can add songs with their phones by scanning a QR code, also while somebody sings
 - **Sorting and filters:** press L in the song selection to sort by artist, title, year, genre or difficulty, and to filter by genre, decade, difficulty and artist. Every song shows its difficulty as 1 to 5 stars, calculated from its notes
 - **Quick change of singers:** press N in the song selection to choose who sings on which microphone. Singers are remembered with their picture and difficulty
 - **Moving pitch dot:** a dot follows your voice continuously while you sing. It is only a display, the scoring is unchanged
