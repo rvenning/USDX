@@ -102,6 +102,7 @@ type
       procedure StartVideoPreview();
       function GetSongButtonMouseOverArea(ButtonIndex: integer): TMouseOverRect;
     public
+      SelectFirst: boolean; // after the songs were loaded again, do not go back to the selected one
       TextArtist:   integer;
       TextTitle:    integer;
       TextNumber:   integer;
@@ -581,7 +582,7 @@ end;
 function TScreenSong.SaveState: TSongScreenState;
 begin
   Result.SelectionKey := '';
-  if (Interaction >= 0) and (Interaction <= High(CatSongs.Song)) then
+  if not SelectFirst and (Interaction >= 0) and (Interaction <= High(CatSongs.Song)) then
     Result.SelectionKey := SongSelectionKey(CatSongs.Song[Interaction]);
   Result.SearchActive := (CatSongs.CatNumShow = -2);
 end;
@@ -4599,13 +4600,13 @@ begin
   else
     ShowCatTLCustom(Format(Theme.SongJumpto.CatText, [CatSongs.SearchText]));
 
-  // stay at the song if it is still there
+  // another sorting starts at its first song. With a filter the song stays selected, if it is still there
   Target := -1;
   for I := 0 to High(CatSongs.Song) do
     if CatSongs.Song[I].Visible and ((Target < 0) or (CatSongs.Song[I] = Current)) then
     begin
       Target := I;
-      if CatSongs.Song[I] = Current then
+      if Resort or (CatSongs.Song[I] = Current) then
         Break;
     end;
   if Target >= 0 then

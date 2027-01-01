@@ -417,7 +417,10 @@ begin
   AudioPlayback.PlaySound(SoundLib.Back);
   // the categories are other ones now
   if Resorted and (Ini.Tabs = 1) then
+  begin
+    ScreenSong.SelectFirst := true;
     RequestSongReload;
+  end;
 end;
 
 procedure TSongFilterPanel.ClearChoice;
