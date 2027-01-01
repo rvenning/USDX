@@ -21,7 +21,7 @@ uses
   UUnicodeUtils;
 
 type
-  TNextButton = (nbStart, nbWait, nbLater, nbRemove, nbSongs);
+  TNextButton = (nbStart, nbWait, nbLater, nbRemove, nbSongs, nbFinale);
 
   TScreenNext = class(TMenu)
     private
@@ -45,6 +45,7 @@ type
       procedure DrawSeats;
       procedure DrawButtons;
       procedure DrawRest;
+      function  Offers(Button: TNextButton): boolean;
     public
       constructor Create; override;
       function  ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
@@ -110,6 +111,17 @@ begin
   Focus := nbStart;
 end;
 
+// without a song the evening can be finished
+function TScreenNext.Offers(Button: TNextButton): boolean;
+begin
+  case Button of
+    nbSongs:  Result := true;
+    nbFinale: Result := not HasItem and (Ini.ShowScores > 0) and BoardHasEvening;
+  else
+    Result := HasItem;
+  end;
+end;
+
 function TScreenNext.CanWait: boolean;
 begin
   Result := Running and RemoteActive;
@@ -161,7 +173,10 @@ var
   First: TQueueItem;
 begin
   if not QueueFirst(First) then
-    HasItem := false
+  begin
+    HasItem := false;
+    Focus := nbSongs;
+  end
   else if not HasItem or (First.Id <> Item.Id) then
     Take(First);
   Left := HANDOVER_TIME;
@@ -219,6 +234,8 @@ begin
     if HasItem or (Playing >= 0) then
       AudioPlayback.Stop;
     Playing := -1;
+    if HasItem then
+      Focus := nbSongs;
     HasItem := false;
     if not CanWait then
       FadeTo(@ScreenSong);
@@ -245,7 +262,7 @@ end;
 procedure TScreenNext.Press(Button: TNextButton);
 begin
   Focus := Button;
-  if not HasItem and (Button <> nbSongs) then
+  if not Offers(Button) then
     Exit;
   case Button of
     nbStart:
@@ -267,6 +284,11 @@ begin
       end;
     nbSongs:
       Leave;
+    nbFinale:
+      begin
+        Running := false;
+        ScreenFinale.Open;
+      end;
   end;
 end;
 
@@ -289,13 +311,13 @@ begin
     SDLK_DELETE, SDLK_R:
       Press(nbRemove);
     SDLK_LEFT:
-      if Focus > Low(TNextButton) then
+      if (Focus > Low(TNextButton)) and Offers(Pred(Focus)) then
       begin
         Dec(Focus);
         AudioPlayback.PlaySound(SoundLib.Change);
       end;
     SDLK_RIGHT:
-      if Focus < High(TNextButton) then
+      if (Focus < High(TNextButton)) and Offers(Succ(Focus)) then
       begin
         Inc(Focus);
         AudioPlayback.PlaySound(SoundLib.Change);
@@ -318,7 +340,7 @@ begin
     Exit(ParseInput(SDLK_ESCAPE, 0, true));
   for B := Low(B) to High(B) do
   begin
-    if not HasItem and (B <> nbSongs) then
+    if not Offers(B) then
       Continue;
     ButtonRect(B, BX, BY, BW, BH);
     if (X >= BX) and (X < BX + BW) and (Y >= BY) and (Y < BY + BH) then
@@ -334,7 +356,7 @@ end;
 
 procedure TScreenNext.ButtonRect(B: TNextButton; out X, Y, W, H: single);
 const
-  WIDTHS: array[TNextButton] of single = (118, 84, 72, 84, 74);
+  WIDTHS: array[TNextButton] of single = (118, 84, 72, 84, 74, 0);
 var
   I: TNextButton;
 begin
@@ -350,6 +372,11 @@ begin
     X := LEFT_X;
     Y := TOP + 96;
     W := 140;
+    if B = nbFinale then
+    begin
+      X := X + W + 10;
+      W := 200;
+    end;
   end;
 end;
 
@@ -439,7 +466,7 @@ end;
 
 procedure TScreenNext.DrawButtons;
 const
-  CAPTIONS: array[TNextButton] of string = ('QUEUE_START', 'QUEUE_WAIT', 'QUEUE_LATER', 'QUEUE_REMOVE', 'QUEUE_SONGS');
+  CAPTIONS: array[TNextButton] of string = ('QUEUE_START', 'QUEUE_WAIT', 'QUEUE_LATER', 'QUEUE_REMOVE', 'QUEUE_SONGS', 'FINALE_BUTTON');
 var
   B: TNextButton;
   X, Y, W, H, F: single;
@@ -448,10 +475,10 @@ var
 begin
   for B := Low(B) to High(B) do
   begin
-    if not HasItem and (B <> nbSongs) then
+    if not Offers(B) then
       Continue;
     ButtonRect(B, X, Y, W, H);
-    F := Ord((B = Focus) or not HasItem);
+    F := Ord(B = Focus);
     if F > 0 then
       Col := STAGE_CORAL
     else
@@ -536,6 +563,8 @@ begin
     X := X + StageHint(X, 564, 'Enter', 'A', Language.Translate('SONG_FILTER_CHOOSE'));
     X := X + StageHint(X, 564, 'Space', '', Language.Translate('QUEUE_WAIT'));
   end;
+  if not HasItem and Offers(nbFinale) then
+    X := X + StageHint(X, 564, 'Enter', 'A', Language.Translate('SONG_FILTER_CHOOSE'));
   StageHint(X, 564, 'Esc', 'B', Language.Translate('QUEUE_SONGS_LONG'));
 end;
 

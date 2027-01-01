@@ -81,6 +81,24 @@ type
     Notes, Golden, Lines: integer; // percent, -1: unknown
   end;
 
+  // the end of an evening. Everybody gets at least one of them
+  TAwardKind = (akBestSong, akImproved, akPersonalBests, akGolden, akMostSongs, akSteady, akDuel,
+      akMoment); // the best song of somebody without any other award
+
+  TAward = record
+    Kind:   TAwardKind;
+    Person: integer;
+    Other:  integer; // only akDuel, else -1
+    Song:   integer; // akBestSong, akDuel, akMoment, else -1
+    Value:  integer;
+  end;
+  TAwards = array of TAward;
+
+  TEveningFacts = record
+    Songs:   integer; // that were sung, no matter by how many
+    Singers: integer;
+  end;
+
 const
   TOP_PLACES    = 5;
   TONIGHT_SONGS = 3;
@@ -103,6 +121,10 @@ function  RankAchievement(const Rows, Round: TScoreRows; Index: integer): TAchie
 
 // everything about one person, the rows of all songs
 function  RankSinger(const Rows: TScoreRows; const Names: TRankNames; Person, Level: integer): TSingerStats;
+
+function  RankFacts(const Rows: TScoreRows; Evening: int64): TEveningFacts;
+// Level: the awards that compare points only count this one
+function  RankAwards(const Rows: TScoreRows; const Names: TRankNames; Level: integer; Evening: int64): TAwards;
 
 implementation
 
@@ -255,6 +277,10 @@ begin
 end;
 
 // ToDate: only the scores before count
+const
+  // the scores of all singers of a song are saved within this time
+  SAVE_TIME = 10;
+
 function BoardUntil(const Rows: TScoreRows; const Names: TRankNames; View: TRankView; Level: integer; Evening, ToDate: int64): TRankEntries;
 var
   Person, I, Count, Different: integer;
@@ -314,9 +340,6 @@ begin
 end;
 
 function RankBoard(const Rows: TScoreRows; const Names: TRankNames; View: TRankView; Level: integer; Evening: int64): TRankEntries;
-const
-  // the scores of all singers of a song are saved within this time
-  SAVE_TIME = 10;
 var
   Last: integer;
   Old: TRankEntries;
@@ -500,6 +523,216 @@ begin
   Result.Notes := Hit(0);
   Result.Golden := Hit(1);
   Result.Lines := Hit(2);
+end;
+
+function RankFacts(const Rows: TScoreRows; Evening: int64): TEveningFacts;
+var
+  I, J: integer;
+  Known: boolean;
+begin
+  Result := Default(TEveningFacts);
+  for I := 0 to High(Rows) do
+  begin
+    if Rows[I].Date < Evening then
+      Continue;
+    if (I = 0) or (Rows[I - 1].Date < Evening) or (Rows[I].Song <> Rows[I - 1].Song) or (Rows[I].Date - Rows[I - 1].Date >= SAVE_TIME) then
+      Inc(Result.Songs);
+    Known := false;
+    for J := I - 1 downto 0 do
+    begin
+      if Rows[J].Date < Evening then
+        Break;
+      Known := Known or (Rows[J].Person = Rows[I].Person);
+    end;
+    if not Known then
+      Inc(Result.Singers);
+  end;
+end;
+
+function RankAwards(const Rows: TScoreRows; const Names: TRankNames; Level: integer; Evening: int64): TAwards;
+const
+  GOLDEN_SONGS = 2; // one song is only luck
+  STEADY_SONGS = 3;
+  MANY_SONGS   = 3;
+  STEADY_LIMIT = 1500;
+  DUEL_LIMIT   = 500; // more is not close
+type
+  TPersonEvening = record
+    Times:       integer; // all levels
+    Count:       integer; // the ones that are compared
+    Lowest, Highest: integer;
+    BestRow:     integer; // all levels
+    Golden:      int64;
+    GoldenCount: integer;
+    Bests:       integer; // personal bests on different songs
+  end;
+var
+  People: array of TPersonEvening;
+  Given:  array of integer;
+  Order:  array of integer; // who sang first
+  I, J, First, N, Present, Fewest: integer;
+  Better, Earlier, Known: boolean;
+  Board: TRankEntries;
+  Best: TAward;
+  HasBest: boolean;
+
+  // the highest value wins. If it is the same, somebody who has less awards
+  procedure Offer(Kind: TAwardKind; Person, Other, Song, Worth: integer);
+  var
+    Wins: boolean;
+  begin
+    Wins := not HasBest or (Worth > Best.Value);
+    if HasBest and (Worth = Best.Value) then
+      Wins := Given[Person] < Given[Best.Person];
+    if not Wins then
+      Exit;
+    HasBest := true;
+    Best.Kind := Kind;
+    Best.Person := Person;
+    Best.Other := Other;
+    Best.Song := Song;
+    Best.Value := Worth; // replaced when it is given
+  end;
+
+  procedure Give(Sign_: integer = 1);
+  begin
+    if HasBest then
+    begin
+      Best.Value := Sign_ * Best.Value;
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := Best;
+      Inc(Given[Best.Person]);
+      if Best.Other >= 0 then
+        Inc(Given[Best.Other]);
+    end;
+    HasBest := false;
+  end;
+
+begin
+  Result := nil;
+  HasBest := false;
+  Best := Default(TAward);
+  SetLength(People, Length(Names));
+  SetLength(Given, Length(Names));
+  SetLength(Order, 0);
+  for I := 0 to High(Names) do
+  begin
+    People[I] := Default(TPersonEvening);
+    People[I].BestRow := -1;
+    Given[I] := 0;
+  end;
+  First := Length(Rows);
+  while (First > 0) and (Rows[First - 1].Date >= Evening) do
+    Dec(First);
+
+  for I := First to High(Rows) do
+    with People[Rows[I].Person] do
+    begin
+      Inc(Times);
+      if Times = 1 then
+      begin
+        SetLength(Order, Length(Order) + 1);
+        Order[High(Order)] := Rows[I].Person;
+      end;
+      if (BestRow < 0) or (Rows[I].Score > Rows[BestRow].Score) then
+        BestRow := I;
+      if Rows[I].Level <> Level then
+        Continue;
+      Inc(Count);
+      if (Count = 1) or (Rows[I].Score < Lowest) then
+        Lowest := Rows[I].Score;
+      if (Count = 1) or (Rows[I].Score > Highest) then
+        Highest := Rows[I].Score;
+      if Rows[I].Golden >= 0 then
+      begin
+        Golden := Golden + Rows[I].Golden;
+        Inc(GoldenCount);
+      end;
+      // better than every time before, each song counts once
+      Better := true;
+      Earlier := false;
+      Known := false;
+      for J := I - 1 downto 0 do
+        if (Rows[J].Person = Rows[I].Person) and (Rows[J].Song = Rows[I].Song) and (Rows[J].Level = Level) and
+           (Rows[J].TrackCount = Rows[I].TrackCount) then
+        begin
+          Earlier := true;
+          Better := Better and (Rows[I].Score > Rows[J].Score);
+        end;
+      if Earlier and Better then
+      begin
+        // not if it was already counted this evening
+        for J := I + 1 to High(Rows) do
+          if (Rows[J].Person = Rows[I].Person) and (Rows[J].Song = Rows[I].Song) and (Rows[J].Level = Level) and
+             (Rows[J].TrackCount = Rows[I].TrackCount) and (Rows[J].Score > Rows[I].Score) then
+            Known := true;
+        if not Known then
+          Inc(Bests);
+      end;
+    end;
+  Present := Length(Order);
+
+  for I := First to High(Rows) do
+    if Rows[I].Level = Level then
+      Offer(akBestSong, Rows[I].Person, -1, Rows[I].Song, Rows[I].Score);
+  Give;
+
+  Board := RankBoard(Rows, Names, rvSelf, Level, Evening);
+  for I := 0 to High(Board) do
+    if (Board[I].Place > 0) and (Board[I].Value > 0) then
+      Offer(akImproved, Board[I].Person, -1, -1, Board[I].Value);
+  Give;
+
+  for N := 0 to High(Order) do
+    if People[Order[N]].Bests > 0 then
+      Offer(akPersonalBests, Order[N], -1, -1, People[Order[N]].Bests);
+  Give;
+
+  for N := 0 to High(Order) do
+    with People[Order[N]] do
+      if (GoldenCount >= GOLDEN_SONGS) and (Golden > 0) then
+        Offer(akGolden, Order[N], -1, -1, Round(Golden / GoldenCount));
+  Give;
+
+  if Present > 1 then
+  begin
+    // not if all of them have been singing the same number
+    Fewest := MaxInt;
+    for N := 0 to High(Order) do
+      if People[Order[N]].Times < Fewest then
+        Fewest := People[Order[N]].Times;
+    for N := 0 to High(Order) do
+      if (People[Order[N]].Times >= MANY_SONGS) and (People[Order[N]].Times > Fewest) then
+        Offer(akMostSongs, Order[N], -1, -1, People[Order[N]].Times);
+    Give;
+
+    for N := 0 to High(Order) do
+      if (People[Order[N]].Count >= STEADY_SONGS) and (People[Order[N]].Highest - People[Order[N]].Lowest <= STEADY_LIMIT) then
+        Offer(akSteady, Order[N], -1, -1, People[Order[N]].Lowest - People[Order[N]].Highest);
+    Give(-1);
+
+    for I := First to High(Rows) do
+    begin
+      J := I - 1;
+      while (J >= First) and (Rows[J].Song = Rows[I].Song) and (Rows[I].Date - Rows[J].Date < SAVE_TIME) do
+      begin
+        if (Rows[J].Person <> Rows[I].Person) and (Rows[J].Level = Level) and (Rows[I].Level = Level) and
+           (Rows[J].TrackCount = Rows[I].TrackCount) and (Rows[J].TrackMask = Rows[I].TrackMask) and
+           (Abs(Rows[I].Score - Rows[J].Score) <= DUEL_LIMIT) then
+          Offer(akDuel, Rows[J].Person, Rows[I].Person, Rows[I].Song, -Abs(Rows[I].Score - Rows[J].Score));
+        Dec(J);
+      end;
+    end;
+    Give(-1);
+  end;
+
+  for N := 0 to High(Order) do
+    if Given[Order[N]] = 0 then
+    begin
+      I := People[Order[N]].BestRow;
+      Offer(akMoment, Order[N], -1, Rows[I].Song, Rows[I].Score);
+      Give;
+    end;
 end;
 
 function RankAchievement(const Rows, Round: TScoreRows; Index: integer): TAchievement;

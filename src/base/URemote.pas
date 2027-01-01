@@ -50,9 +50,12 @@ type
     People:    TQueueNames;     // the singers the game knows
     Limit:     integer;         // singers per song
     Allowed:   boolean;         // the queue can be used
+    Board:     boolean;         // there is a leaderboard
+    Finale:    integer;         // 1: the places are revealed right now, 2: all of them are shown
+    CanFinish: boolean;         // the finale can be started
   end;
 
-  TRemoteCommand = (rcNone, rcStart, rcWait, rcSkip);
+  TRemoteCommand = (rcNone, rcStart, rcWait, rcSkip, rcFinale);
 
 const
   REMOTE_PORT = 4747;
@@ -69,9 +72,12 @@ function  RemotePort: integer;
 procedure RemoteSetCode(const Code, Pin: UTF8String); // everybody has to connect again
 procedure RemoteSetSongs(const Songs: TRemoteSongs);
 procedure RemoteSetState(const State: TRemoteState);
+procedure RemoteSetBoard(const Json_: UTF8String);
 function  RemoteTakeCommand: TRemoteCommand;
 // phones that asked within the last seconds
 function  RemotePhones: integer;
+
+function  JsonText(const S: UTF8String): UTF8String; // with quotes
 
 // address of this computer in the home network, empty: no network
 function  LocalAddress: UTF8String;
@@ -164,6 +170,8 @@ var
   SongsText:   UTF8String;
   SongsVersion: integer = 0;
   Thumbnails:  integer = 0;
+  BoardText:   UTF8String = '{}';
+  BoardVersion: integer = 0;
   State:       TRemoteState;
   Command:     TRemoteCommand = rcNone;
   Seen:        array of TSeen;
@@ -224,6 +232,11 @@ begin
       Result := Result + S[I];
     end;
   Result := Result + '"';
+end;
+
+function JsonText(const S: UTF8String): UTF8String;
+begin
+  Result := Quote(S);
 end;
 
 function Num(Value: integer): UTF8String;
@@ -410,6 +423,7 @@ begin
     with State do
       S := '{"songs":' + Num(SongsVersion) + ',"host":' + Bool(IsHost(Phone)) + ',"fair":' + Bool(QueueFair) +
           ',"allowed":' + Bool(Allowed) + ',"limit":' + Num(Limit) + ',"minutes":' + Num(QueueMinutes) +
+          ',"board":' + Num(IfThen(Board, BoardVersion)) + ',"finale":' + Num(Finale) + ',"canFinish":' + Bool(CanFinish) +
           ',"singing":' + Bool(Singing) + ',"nextIn":' + Num(NextIn) +
           ',"now":{"title":' + Quote(Title) + ',"artist":' + Quote(Artist) + ',"singers":' + NameList(Singers) + '}' +
           ',"people":' + NameList(People) + ',"queue":[';
@@ -624,6 +638,16 @@ begin
   begin
     if Request.Target = '/api/state' then
       Exit(AnswerState(Request.Phone));
+    if Request.Target = '/api/board' then
+    begin
+      EnterCriticalSection(Lock);
+      if State.Board then
+        Result := Json('{"version":' + Num(BoardVersion) + ',"board":' + BoardText + '}')
+      else
+        Result := Refuse('404 Not Found', 'request');
+      LeaveCriticalSection(Lock);
+      Exit;
+    end;
     Exit(Refuse('404 Not Found', 'request'));
   end;
 
@@ -656,6 +680,8 @@ begin
     Order(rcWait)
   else if Request.Target = '/api/skip' then
     Order(rcSkip)
+  else if Request.Target = '/api/finale' then
+    Order(rcFinale)
   else
     Result := Refuse('404 Not Found', 'request');
 end;
@@ -1059,6 +1085,14 @@ begin
   Thumbnails := 0;
   Inc(SongsVersion);
   SongsText := '{"version":' + Num(SongsVersion) + ',"songs":[' + S + ']}';
+  LeaveCriticalSection(Lock);
+end;
+
+procedure RemoteSetBoard(const Json_: UTF8String);
+begin
+  EnterCriticalSection(Lock);
+  BoardText := Json_;
+  Inc(BoardVersion);
   LeaveCriticalSection(Lock);
 end;
 

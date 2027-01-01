@@ -71,6 +71,21 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; color: var(--muted); }
 .wide { width: 100%; min-height: 54px; margin-top: 18px; font-size: 18px; }
 #toast { position: fixed; z-index: 5; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content;
   max-width: calc(100% - 32px); background: var(--text); color: var(--ink); border-radius: 12px; padding: 12px 16px; font-weight: 600; }
+.seg { display: flex; gap: 6px; margin: 10px 0 4px; }
+.seg button { flex: 1; padding: 0 6px; }
+.seg button[aria-pressed=true] { background: var(--teal); color: #03211e; }
+.rank { display: flex; align-items: center; gap: 10px; background: var(--ink2); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; margin: 8px 0; }
+.rank.mine { border-color: var(--teal); }
+.rank .medal { flex: none; width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; font-weight: 700; color: var(--muted); }
+.rank .p1 { background: var(--amber); color: var(--ink); }
+.rank .p2 { background: #c7d1e6; color: var(--ink); }
+.rank .p3 { background: #d98c59; color: var(--ink); }
+.rank .points { flex: none; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.rank .points.few { font-weight: 400; font-size: 14px; color: var(--muted); }
+.rank .up { color: var(--teal); } .rank .down { color: var(--coral); } .rank .new { color: var(--amber); }
+.award b { display: block; color: var(--amber); font-size: 15px; }
+.award strong { display: block; font-size: 18px; overflow-wrap: anywhere; }
+#scores h2 { font-size: 19px; margin: 22px 0 4px; }
 .bad { color: var(--coral); min-height: 22px; margin: 10px 0 0; }
 </style>
 </head>
@@ -87,15 +102,28 @@ dialog h3 { margin: 18px 0 8px; font-size: 15px; color: var(--muted); }
       <button id="wait">Wait</button>
       <button id="skip">End this song</button>
       <button id="fair">Fair turns: off</button>
+      <button id="finale">Finish the evening</button>
     </div>
     <p class="small" id="length"></p>
     <ul id="entries"></ul>
     <p class="empty" id="beHostRow"><button class="quiet" id="beHost">I am the host</button></p>
   </section>
+  <section id="scores" hidden>
+    <div class="seg" role="group" aria-label="List">
+      <button id="view0" aria-pressed="true">Tonight</button>
+      <button id="view1" aria-pressed="false">Beat yourself</button>
+      <button id="view2" aria-pressed="false">All time</button>
+    </div>
+    <div class="seg" id="levels" role="group" aria-label="Difficulty" hidden></div>
+    <p class="small" id="about"></p>
+    <ul id="ranks"></ul>
+    <div id="awards" hidden><h2>Awards</h2><ul id="awardList"></ul></div>
+  </section>
 </main>
 <nav role="tablist">
   <button role="tab" id="tabSongs" aria-selected="true">Songs</button>
   <button role="tab" id="tabQueue" aria-selected="false">Queue</button>
+  <button role="tab" id="tabScores" aria-selected="false" hidden>Scores</button>
 </nav>
 <div id="toast" role="status" hidden></div>
 
@@ -137,7 +165,8 @@ if (!/^[0-9a-f]{32}$/.test(phone)) {
   phone = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   store.set('phone', phone);
 }
-let songs = [], songsVersion = 0, state = null, found = [], shown = 0, song = null, chosen = [], extra = [], asking = null, timer = 0, failed = 0;
+let songs = [], songsVersion = 0, state = null, found = [], shown = 0, song = null, chosen = [], extra = [], asking = null, timer = 0, failed = 0,
+  board = null, boardVersion = 0, view = 0, level = -1;
 
 async function call(path, form) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
@@ -278,6 +307,11 @@ function drawState() {
   $('wait').disabled = state.nextIn === -2; $('wait').textContent = state.nextIn === -1 ? 'Go on' : 'Wait';
   $('skip').disabled = !state.singing;
   $('fair').textContent = 'Fair turns: ' + (state.fair ? 'on' : 'off');
+  $('finale').hidden = !state.board;
+  $('finale').disabled = !state.finale && !state.canFinish;
+  $('finale').textContent = state.finale ? 'Finale: next' : 'Finish the evening';
+  $('tabScores').hidden = !state.board;
+  if (!state.board && !$('scores').hidden) show('songs');
   $('length').textContent = q.length ? 'About ' + state.minutes + ' minutes' + (state.fair ? '. People who have not been singing for a while come first.' : '') : '';
 
   // the list is only built when it is different, a finger could be on a button
@@ -304,7 +338,57 @@ function drawState() {
 $('start').onclick = () => act('/api/start');
 $('wait').onclick = () => act('/api/wait');
 $('skip').onclick = () => { if (confirm('End the song that is sung now?')) act('/api/skip'); };
+$('finale').onclick = () => {
+  if (state.finale || confirm('Finish the evening? The places and awards are shown on the big screen.')) act('/api/finale');
+};
 $('fair').onclick = () => act('/api/fair', { on: state.fair ? 0 : 1 });
+
+/* leaderboard */
+const ABOUT = ['The best 3 songs of the evening, added up.', 'The best 3 songs of the evening, compared with the usual score.', 'Average of the best 5 songs.'];
+async function loadBoard() {
+  if (!state || !state.board || $('scores').hidden) return;
+  if (state.board !== boardVersion) { const d = await call('/api/board'); board = d.board; boardVersion = d.version; }
+  drawBoard();
+}
+function drawBoard() {
+  if (!board) return;
+  const levels = board.levels, now = levels.find(l => l.level === level) || levels.find(l => l.level === board.level) || levels[0];
+  // the big screen tells it first
+  const secret = state.finale === 1 && view === 0;
+  const mine = (() => { try { return JSON.parse(store.get('names') || '[]').map(n => n.toLowerCase()); } catch (e) { return []; } })();
+  const key = JSON.stringify([boardVersion, view, level, secret, mine]);
+  if (key === drawBoard.key) return;
+  drawBoard.key = key;
+  $('view0').textContent = board.now || !levels.length ? 'Tonight' : 'Last evening';
+  for (const v of [0, 1, 2]) $('view' + v).setAttribute('aria-pressed', v === view);
+  $('levels').hidden = levels.length < 2;
+  $('levels').replaceChildren(...levels.map(l => {
+    const b = button(l.name, () => { level = l.level; drawBoard(); }); b.setAttribute('aria-pressed', l === now); return b;
+  }));
+  const rows = now ? now.lists[view] : [];
+  $('about').textContent = secret ? '' : ABOUT[view];
+  $('ranks').replaceChildren(...(secret ? [] : rows).map(([name, place, value, songs, need, best, usual, before]) => {
+    const li = el('li', 'rank' + (mine.includes(name.toLowerCase()) ? ' mine' : '')), w = el('div', 'what'), s = el('span', '');
+    if (view === 1) s.textContent = 'Usually ' + usual;
+    else s.textContent = (songs === 1 ? '1 song' : songs + ' songs') + ', best ' + best;
+    if (view === 0 && board.now && place !== before) {
+      const up = !before ? 'new' : place < before ? 'up' : 'down';
+      s.append(' ', el('span', up, up === 'new' ? 'new' : (up === 'up' ? '▲ ' : '▼ ') + Math.abs(before - place)));
+      s.lastChild.style.display = 'inline';
+    }
+    w.append(el('b', '', name), s);
+    li.append(el('span', 'medal' + (place > 0 && place < 4 ? ' p' + place : ''), place ? String(place) : ''), w,
+      place ? el('span', 'points', view === 1 ? (value < 0 ? '−' : '+') + Math.abs(value) : String(value)) : el('span', 'points few', songs + ' of ' + need + ' songs'));
+    return li;
+  }));
+  if (secret) $('ranks').append(el('li', 'empty', 'Look at the big screen! The places are being revealed.'));
+  else if (!rows.length) $('ranks').append(el('li', 'empty', view === 1 && levels.length ? 'You need 5 songs from earlier evenings to be compared with yourself.' : 'No scores yet. Choose a name and sing!'));
+  $('awards').hidden = secret || view !== 0 || !board.awards.length;
+  $('awardList').replaceChildren(...board.awards.map(([title, who, detail]) => {
+    const li = el('li', 'entry award'); li.append(el('b', '', title), el('strong', '', who), el('span', 'small', detail)); return li;
+  }));
+}
+for (const v of [0, 1, 2]) $('view' + v).onclick = () => { view = v; drawBoard(); };
 
 /* code and PIN */
 function ask(title, text, numbers, go) {
@@ -330,12 +414,14 @@ function askCode() {
 }
 
 function show(which) {
-  for (const t of ['songs', 'queue']) $(t).hidden = t !== which;
+  for (const t of ['songs', 'queue', 'scores']) $(t).hidden = t !== which;
   $('tabSongs').setAttribute('aria-selected', which === 'songs');
   $('tabQueue').setAttribute('aria-selected', which === 'queue');
+  $('tabScores').setAttribute('aria-selected', which === 'scores');
 }
 $('tabSongs').onclick = () => { show('songs'); scrollTo(0, 0); };
 $('tabQueue').onclick = () => { show('queue'); scrollTo(0, 0); poll(); };
+$('tabScores').onclick = () => { show('scores'); scrollTo(0, 0); poll(); };
 
 async function poll() {
   clearTimeout(timer);
@@ -345,6 +431,7 @@ async function poll() {
     failed = 0;
     drawState();
     if (state.songs !== songsVersion) await loadSongs();
+    await loadBoard();
   } catch (e) {
     if (e.reason === 'code') { $('nowWho').textContent = 'Not connected'; askCode(); return; }
     if (++failed > 1) { $('nowTitle').textContent = 'No connection'; $('nowWho').textContent = 'Are you in the same Wi-Fi as the game?'; }

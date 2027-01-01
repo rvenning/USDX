@@ -49,6 +49,9 @@ type
       procedure AfterPage;
       procedure NextSinger(Direction: integer);
       procedure Show(NewView: TRankView; NewLevel: integer);
+      function  CanFinish: boolean;
+      procedure Finish;
+      procedure FinishRect(out X, Y, W, H: single);
       procedure NextLevel;
       procedure TabRect(V: TRankView; out X, Y, W, H: single);
       procedure LevelRect(out X, Y, W, H: single);
@@ -77,6 +80,29 @@ function  SingerOf(const Name: UTF8String): TSinger;
 function  InBox(PX, PY: integer; X, Y, W, H: single): boolean;
 procedure DrawPlace(Place: integer; X, Y, Radius, Alpha: single);
 
+{ the end of the evening }
+
+type
+  TEveningResult = record
+    Level:  integer; // the difficulty most of them have been singing with
+    Places: TRankEntries;
+    Awards: TAwards;
+    Names:  TRankNames; // of the persons in the awards
+    Facts:  TEveningFacts;
+  end;
+
+// false: nobody has been singing with a name
+function  BoardEveningResult(out Result_: TEveningResult): boolean;
+procedure AwardText(const Award: TAward; const Names: TRankNames; out Title, Who, Detail: UTF8String);
+procedure DrawMovement(const Entry: TRankEntry; X, Y, Alpha: single);
+
+{ phones }
+
+// the lists as JSON, '': as they were. Awards: also those of the evening
+function  BoardForPhones(Awards, Always: boolean): UTF8String;
+// what was loaded for them has places of an evening
+function  BoardHasEvening: boolean;
+
 { small lists }
 
 // best singers of a song, best score of each
@@ -94,11 +120,13 @@ uses
   Math,
   SysUtils,
   UDataBase,
+  UGraphic,
   UIni,
   UQueue,
   ULanguage,
   UMusic,
   UNote,
+  URemote,
   URenderer,
   UScreenSongSingers,
   UStage,
@@ -126,6 +154,11 @@ var
   Tonight:     TRankEntries;
   TonightOld:  boolean = true;
   TonightTime: cardinal = 0;
+
+  PhonesOld:    boolean = true;
+  PhonesTime:   cardinal = 0;
+  PhonesText:   UTF8String;
+  PhonesAwards: boolean;
 
   Achieved: array of record
     Valid: boolean;
@@ -195,6 +228,7 @@ var
   I, N, SongID: integer;
 begin
   TonightOld := true;
+  PhonesOld := true;
   SetLength(Achieved, 0);
   SetLength(Achieved, PlayersPlay);
   SetLength(Index, PlayersPlay);
@@ -409,6 +443,131 @@ begin
   end;
 end;
 
+{ the end of the evening }
+
+function BoardEveningResult(out Result_: TEveningResult): boolean;
+begin
+  Load;
+  Result_ := Default(TEveningResult);
+  Result := Evening < High(int64);
+  if not Result then
+    Exit;
+  Result_.Level := UsualLevel(Evening);
+  Result_.Places := RankBoard(Rows, Names, rvTonight, Result_.Level, Evening);
+  Result_.Awards := RankAwards(Rows, Names, Result_.Level, Evening);
+  Result_.Names := Copy(Names);
+  Result_.Facts := RankFacts(Rows, Evening);
+  Result := Result_.Places <> nil;
+end;
+
+procedure AwardText(const Award: TAward; const Names: TRankNames; out Title, Who, Detail: UTF8String);
+const
+  KEYS: array[TAwardKind] of string = ('BEST_SONG', 'IMPROVED', 'PERSONAL_BESTS', 'GOLDEN', 'MOST_SONGS', 'STEADY', 'DUEL', 'MOMENT');
+var
+  Artist, Song, Key: UTF8String;
+begin
+  Key := 'AWARD_' + KEYS[Award.Kind];
+  Title := Language.Translate(Key);
+  Who := Names[Award.Person];
+  if Award.Other >= 0 then
+    Who := Format(Language.Translate('QUEUE_AND'), [Who, Names[Award.Other]]);
+  if Award.Song >= 0 then
+    DataBase.ScoreSongName(Award.Song, Artist, Song);
+  case Award.Kind of
+    akBestSong, akMoment:
+      Detail := Format(Language.Translate('AWARD_SONG_VALUE'), [Award.Value, Song]);
+    akDuel:
+      if Award.Value = 0 then
+        Detail := Format(Language.Translate('AWARD_DUEL_SAME'), [Song])
+      else
+        Detail := Format(Language.Translate('AWARD_DUEL_VALUE'), [Award.Value, Song]);
+    akPersonalBests:
+      if Award.Value = 1 then
+        Detail := Language.Translate('AWARD_PERSONAL_BESTS_ONE')
+      else
+        Detail := Format(Language.Translate('AWARD_PERSONAL_BESTS_VALUE'), [Award.Value]);
+  else
+    Detail := Format(Language.Translate(Key + '_VALUE'), [Award.Value]);
+  end;
+end;
+
+{ phones }
+
+function BoardHasEvening: boolean;
+begin
+  Result := (Rows <> nil) and (Evening < High(int64));
+end;
+
+function BoardForPhones(Awards, Always: boolean): UTF8String;
+const
+  MAX_ENTRIES = 100;
+var
+  Result_: TEveningResult;
+  Lists: TRankEntries;
+  L, I, N: integer;
+  V: TRankView;
+  Used: array[0..2] of boolean;
+  S, Title, Who, Detail: UTF8String;
+begin
+  Result := '';
+  // also looked up again after a while, the evening can be over
+  if not Always and not PhonesOld and (Awards = PhonesAwards) and (SDL_GetTicks - PhonesTime < 60000) then
+    Exit;
+  PhonesOld := false;
+  PhonesAwards := Awards;
+  PhonesTime := SDL_GetTicks;
+
+  BoardEveningResult(Result_);
+  for L := 0 to 2 do
+    Used[L] := false;
+  for I := 0 to High(Rows) do
+    Used[Rows[I].Level] := true;
+  if Evening = High(int64) then
+    L := UsualLevel(0)
+  else
+    L := Result_.Level;
+  S := '{"now":' + LowerCase(BoolToStr(IsNow, true)) + ',"level":' + IntToStr(L) + ',"levels":[';
+  N := 0;
+  for L := 0 to 2 do
+  begin
+    if not Used[L] then
+      Continue;
+    if N > 0 then
+      S := S + ',';
+    Inc(N);
+    S := S + '{"level":' + IntToStr(L) + ',"name":' + JsonText(IDifficultyTranslated[L]) + ',"lists":[';
+    for V := Low(V) to High(V) do
+    begin
+      if V > Low(V) then
+        S := S + ',';
+      S := S + '[';
+      Lists := RankBoard(Rows, Names, V, L, Evening);
+      for I := 0 to Min(MAX_ENTRIES, Length(Lists)) - 1 do
+      begin
+        if I > 0 then
+          S := S + ',';
+        S := S + Format('[%s,%d,%d,%d,%d,%d,%d,%d]', [JsonText(Lists[I].Name), Lists[I].Place, Lists[I].Value, Lists[I].Songs,
+            Lists[I].Need, Lists[I].Best, Lists[I].Usual, Lists[I].Before]);
+      end;
+      S := S + ']';
+    end;
+    S := S + ']}';
+  end;
+  S := S + '],"awards":[';
+  if Awards then
+    for I := 0 to High(Result_.Awards) do
+    begin
+      AwardText(Result_.Awards[I], Result_.Names, Title, Who, Detail);
+      if I > 0 then
+        S := S + ',';
+      S := S + '[' + JsonText(Title) + ',' + JsonText(Who) + ',' + JsonText(Detail) + ']';
+    end;
+  S := S + ']}';
+  if Always or (S <> PhonesText) then
+    Result := S;
+  PhonesText := S;
+end;
+
 { TSongBoardPanel }
 
 function InBox(PX, PY: integer; X, Y, W, H: single): boolean;
@@ -499,6 +658,7 @@ begin
   SingersSave;
   Load;
   TonightOld := true;
+  PhonesOld := true;
   Show(View, Level);
   Message_ := Format(Language.Translate('SINGER_JOINED'), [Old.Name, Joined.Name]);
   for J := 0 to High(Entries) do
@@ -551,6 +711,27 @@ begin
     end;
 end;
 
+// the places of the evening are in the list
+function TSongBoardPanel.CanFinish: boolean;
+begin
+  Result := (View = rvTonight) and (Entries <> nil);
+end;
+
+procedure TSongBoardPanel.Finish;
+begin
+  Cancel;
+  ScreenSong.StopMusicPreview;
+  ScreenFinale.Open;
+end;
+
+procedure TSongBoardPanel.FinishRect(out X, Y, W, H: single);
+begin
+  W := 190;
+  H := 28;
+  X := BOARD_X + BOARD_W - BOARD_PAD - W - 122;
+  Y := BOARD_Y + 18;
+end;
+
 function TSongBoardPanel.ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean;
 begin
   Result := true;
@@ -590,6 +771,9 @@ begin
       SelectRow(Selected + 1);
     SDLK_RETURN:
       OpenPage;
+    SDLK_F, SDLK_M: // Y of a controller is M
+      if CanFinish then
+        Finish;
     SDLK_D, SDLK_R: // X of a controller is R
       NextLevel;
   end;
@@ -637,6 +821,12 @@ begin
       AudioPlayback.PlaySound(SoundLib.Change);
       Exit;
     end;
+  end;
+  FinishRect(RX, RY, RW, RH);
+  if CanFinish and InBox(X, Y, RX, RY, RW, RH) then
+  begin
+    Finish;
+    Exit;
   end;
   LevelRect(RX, RY, RW, RH);
   if InBox(X, Y, RX, RY, RW, RH) then
@@ -760,6 +950,13 @@ begin
   else if Levels = 1 then
     StageText(X + W, Y + 5.5, 15, IDifficultyTranslated[Level], STAGE_MUTED, FadeIn, taRight, true, W);
 
+  if CanFinish then
+  begin
+    FinishRect(X, Y, W, H);
+    StageButton(X, Y, W, H, STAGE_PANEL, FadeIn, 0);
+    StageText(X + W / 2, Y + 5.5, 15, Language.Translate('FINALE_BUTTON'), STAGE_AMBER, FadeIn, taCenter, true, W - 10);
+  end;
+
   for V := Low(V) to High(V) do
   begin
     TabRect(V, X, Y, W, H);
@@ -805,6 +1002,8 @@ begin
     Hint('Enter', 'A', 'BOARD_HINT_SINGER');
   if Levels > 1 then
     Hint('D', 'X', 'SONG_SINGERS_LEVEL');
+  if CanFinish then
+    Hint('F', 'Y', 'FINALE_HINT');
   Hint('Esc', 'B', 'SONG_SINGERS_DONE');
 end;
 

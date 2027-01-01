@@ -79,6 +79,7 @@ uses
   URecord,
   URemote,
   URenderer,
+  UScreenSongBoard,
   UScreenSongSingers,
   USongs,
   USongTraits,
@@ -112,6 +113,8 @@ var
   StateTime:   cardinal = 0;
   SongsCount:  integer = -1; // what the phones know
   SongsFirst, SongsLast: TSong;
+  BoardKnown:  boolean = false;
+  BoardAwards: boolean = false;
 
 function QueueAllowed: boolean;
 begin
@@ -359,11 +362,22 @@ begin
   RemoteSetSongs(List);
 end;
 
+// a screen that can be left for the finale
+function FinaleScreen: boolean;
+var
+  Screen: PMenu;
+begin
+  Screen := Display.CurrentScreen;
+  Result := (Screen = @ScreenSong) or (Screen = @ScreenMain) or (Screen = @ScreenNext) or (Screen = @ScreenScore) or
+      (Screen = @ScreenHighScores);
+end;
+
 procedure PublishState;
 var
   State: TRemoteState;
   Item: TQueueItem;
   I: integer;
+  Board: UTF8String;
 
   procedure AddPerson(const Name: UTF8String);
   var
@@ -385,6 +399,28 @@ begin
   State.NextIn := -2;
   State.Limit := QueueSingerLimit;
   State.Allowed := QueueAllowed;
+  State.Board := QueueAllowed and (Ini.ShowScores > 0);
+  State.Finale := 0;
+  State.CanFinish := false;
+  if State.Board then
+  begin
+    if Display.CurrentScreen = @ScreenFinale then
+      State.Finale := IfThen(ScreenFinale.PlacesShown, 2, 1);
+    // the awards stay until the next song
+    if Display.CurrentScreen = @ScreenFinale then
+      BoardAwards := State.Finale = 2
+    else if State.Singing then
+      BoardAwards := false;
+    // not while somebody sings, the scores are the same until the end
+    if not State.Singing or not BoardKnown then
+    begin
+      Board := BoardForPhones(BoardAwards, not BoardKnown);
+      if Board <> '' then
+        RemoteSetBoard(Board);
+      BoardKnown := true;
+    end;
+    State.CanFinish := FinaleScreen and BoardHasEvening;
+  end;
   if State.Singing and Assigned(CurrentSong) then
   begin
     State.Title := CurrentSong.Title;
@@ -415,6 +451,7 @@ begin
       PhonesNewCode;
     Html := ReadPage;
     SongsCount := -1;
+    BoardKnown := false;
     PublishSongs;
     PublishState;
     Result := RemoteStart(BindTo, Port, Html, Code, Pin);
@@ -532,12 +569,21 @@ begin
         ScreenNext.Start
       else if (Screen = @ScreenScore) or (Screen = @ScreenHighScores) then
         Screen^.ParseInput(SDLK_RETURN, 0, true)
-      else if ((Screen = @ScreenSong) or (Screen = @ScreenMain)) and (QueueCount > 0) then
+      else if ((Screen = @ScreenSong) or (Screen = @ScreenMain) or (Screen = @ScreenFinale)) and (QueueCount > 0) then
       begin
         if Screen = @ScreenSong then
           ScreenSong.StopMusicPreview;
         ScreenSong.Mode := smNormal;
         Display.FadeTo(@ScreenNext);
+      end;
+    rcFinale:
+      if Screen = @ScreenFinale then
+        Screen^.ParseInput(SDLK_RETURN, 0, true)
+      else if FinaleScreen and (Ini.ShowScores > 0) then
+      begin
+        if Screen = @ScreenSong then
+          ScreenSong.StopMusicPreview;
+        ScreenFinale.Open;
       end;
     rcWait:
       if Screen = @ScreenNext then

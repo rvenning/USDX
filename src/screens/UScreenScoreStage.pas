@@ -16,6 +16,7 @@ interface
 {$I switches.inc}
 
 uses
+  UConfetti,
   UPath,
   UStage;
 
@@ -24,13 +25,8 @@ type
     private
       Start: double;
       Shown: array[1..12] of single; // score that is displayed
-      Pieces: array of record
-        X, Y, VX, VY, Spin, Size: single;
-        Kind: integer;
-      end;
+      Confetti: TConfetti;
       Celebrated: boolean;
-      procedure Celebrate(X: single);
-      procedure DrawPieces;
       procedure DrawCard(P: integer; X, Y, W, H, Age: single; Winner: boolean);
       procedure DrawAchievement(P: integer; X, Y, W, Age: single; Lines: integer);
     public
@@ -82,7 +78,7 @@ end;
 procedure TScoreStage.Restart;
 begin
   Start := StageTime;
-  SetLength(Pieces, 0);
+  Confetti.Clear;
   Celebrated := false;
 end;
 
@@ -94,60 +90,6 @@ end;
 function TScoreStage.Finished: boolean;
 begin
   Result := StageTime - Start >= END_TIME;
-end;
-
-procedure TScoreStage.Celebrate(X: single);
-var
-  I, N: integer;
-begin
-  N := Length(Pieces);
-  SetLength(Pieces, N + 90);
-  for I := N to High(Pieces) do
-  begin
-    Pieces[I].X := X + (Random - 0.5) * 160;
-    Pieces[I].Y := 130 + Random * 40;
-    Pieces[I].VX := (Random - 0.5) * 420;
-    Pieces[I].VY := -120 - Random * 300;
-    Pieces[I].Spin := Random * 6;
-    Pieces[I].Size := 4 + Random * 5;
-    Pieces[I].Kind := Random(5);
-  end;
-end;
-
-procedure TScoreStage.DrawPieces;
-var
-  I: integer;
-  Col: TRGB;
-  Flat: single;
-begin
-  for I := 0 to High(Pieces) do
-  begin
-    if Pieces[I].Y > 620 then
-      Continue;
-    if StageDelta > 0 then
-    begin
-      Pieces[I].VX := Pieces[I].VX * Exp(-1.3 * StageDelta);
-      Pieces[I].VY := Min(95 + Pieces[I].Size * 6, Pieces[I].VY + 330 * StageDelta);
-      Pieces[I].X := Pieces[I].X + (Pieces[I].VX + 22 * Sin(Pieces[I].Spin)) * StageDelta;
-      Pieces[I].Y := Pieces[I].Y + Pieces[I].VY * StageDelta;
-      Pieces[I].Spin := Pieces[I].Spin + (2 + Pieces[I].Size * 0.5) * StageDelta;
-    end;
-    case Pieces[I].Kind of
-      0: Col := STAGE_CORAL;
-      1: Col := STAGE_AMBER;
-      2: Col := STAGE_TEAL;
-      3: Col := STAGE_TEXT;
-      else Col := StageColor(0.55, 0.50, 0.98);
-    end;
-    if Pieces[I].Kind = 1 then
-      StageStar(Pieces[I].X, Pieces[I].Y, Pieces[I].Size, Col, 0.95, Pieces[I].Spin)
-    else
-    begin
-      // paper that turns
-      Flat := 0.25 + 0.75 * Abs(Sin(Pieces[I].Spin));
-      StageRect(Pieces[I].X, Pieces[I].Y, StageW(Pieces[I].Size), Pieces[I].Size * 1.5 * Flat, 1, Col, 0.95);
-    end;
-  end;
 end;
 
 // personal best, place on this song and the like
@@ -355,10 +297,10 @@ begin
        (((N > 1) and (Same = 1) and (Player[I].ScoreTotalInt > 0)) or (Player[I].ScoreTotalInt >= 7510)) then
     begin
       Celebrated := true;
-      Celebrate(X + W / 2);
+      Confetti.Throw(X + W / 2, 130);
     end;
   end;
-  DrawPieces;
+  Confetti.Draw;
 
   X := 40;
   X := X + StageHint(X, 564, 'Enter', 'A', Language.Translate('SING_LEGEND_CONTINUE'));
