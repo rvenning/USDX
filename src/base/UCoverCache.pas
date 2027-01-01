@@ -199,6 +199,8 @@ var
   Done: TCoverState;
 begin
   Result := 0;
+  // only the main thread has this from the start, but the JPEG decoder of macOS needs it here
+  DisableFloatingPointExceptions;
   SDL_LockMutex(Lock);
   while not Quit do
   begin
