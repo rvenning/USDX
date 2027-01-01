@@ -160,6 +160,7 @@ implementation
 uses
   Math,
   StrUtils,
+  UCareerStage,
   UCatCovers,
   UCommandLine,
   UCommon,
@@ -580,6 +581,9 @@ begin
               end;
             end; // operation
           end; // for
+
+          if CareerLive then
+            CareerStage.Beat(ActualBeat, CurrentSound.ToneAbs, NoteHit);
 
           // check if we have to add a new note or extend the note's length
           if (SentenceDetected = SentenceMax) then

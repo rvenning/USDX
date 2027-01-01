@@ -216,6 +216,7 @@ var
 implementation
 
 uses
+  UCareerStage,
   UStage,
   USingPitchView,
   Classes,
@@ -888,6 +889,13 @@ begin
     ScreenSing.fCurrentVideo.Draw;
   end;
 
+  if CareerLive then
+  begin
+    if ScreenSing.ShowFinish and not ScreenSing.Paused and (ScreenAct = 1) then
+      CareerStage.Update;
+    CareerStage.DrawBack;
+  end;
+
   if PitchViewActive then
     SingDrawStaves;
 
@@ -947,6 +955,9 @@ begin
   if (ScreenSing.Settings.ScoresVisible) and ((Ini.SingScores = 1) or (Party.bPartyGame)) then
     ScreenSing.Scores.Draw;
 
+  if CareerLive then
+    CareerStage.DrawFront;
+
   FadeMessage();
 
   // draw pausepopup
@@ -973,8 +984,8 @@ begin
     ScreenSing.Statics[SongNameStatic].Texture.Alpha := 1;
     ScreenSing.Text[SongNameText].Alpha := 1;
 
-    ScreenSing.Statics[SongNameStatic].Visible := true;
-    ScreenSing.Text[SongNameText].Visible := true;
+    ScreenSing.Statics[SongNameStatic].Visible := not CareerLive; // it is shown above the audience
+    ScreenSing.Text[SongNameText].Visible := not CareerLive;
     DrawCountdown(GetTimeFromBeat(CurrentSong.Medley.StartBeat) - AudioPlayback.Position);
   end else
   begin

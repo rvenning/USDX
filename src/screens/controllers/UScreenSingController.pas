@@ -199,6 +199,7 @@ const
 implementation
 
 uses
+  UCareerStage,
   USingPitchView,
   UCommandLine,
   UDatabase,
@@ -239,6 +240,9 @@ begin
   Result := true;
   if (PressedDown) then
   begin // key down
+    // there is no way back on a stage, and no video
+    if CareerLive and ((PressedKey = SDLK_LEFT) or (PressedKey = SDLK_RIGHT) or (PressedKey = SDLK_V) or (PressedKey = SDLK_W)) then
+      Exit;
 
     SDL_ModState := SDL_GetModState and (KMOD_LSHIFT + KMOD_RSHIFT
     + LCTRL_MODIFIER + RCTRL_MODIFIER + KMOD_LALT  + KMOD_RALT);
@@ -552,6 +556,8 @@ begin
         //Sound[0].BufferLong
         if ScreenSong.Mode = smMedley then
           PlaylistMedley.NumMedleySongs := PlaylistMedley.CurrentMedleySong;
+        if CareerLive then
+          CareerStage.Cancel;
 
         Finish;
         FadeOut := true;
@@ -727,6 +733,12 @@ begin
   SungToEnd := false;
 
   ClearSettings;
+  if CareerLive then
+  begin
+    // the audience has its own opinion
+    Settings.ScoresVisible := false;
+    Settings.AvatarsVisible := false;
+  end;
   PitchViewReset;
   Party.CallBeforeSing;
 
@@ -1022,6 +1034,8 @@ begin
 
         // FIXME: do we need this?
         CurrentSong.Path := CatSongs.Song[CatSongs.Selected].Path;
+        if CareerLive then
+          CareerStage.Error;
         Exit;
       end
       else
@@ -1117,6 +1131,9 @@ begin
     Exit;
   end;
 
+  if CareerLive and (Length(CurrentSong.Tracks) > 0) then
+    CareerStage.PrepareSong(CurrentSong);
+
   if ScreenSong.Mode = smMedley then
   begin
     if (CurrentSong.Medley.Source < msCalculated) or (Length(CurrentSong.Tracks) = 0) then
@@ -1186,7 +1203,8 @@ begin
    *}
   fShowVisualization := false;
   VideoFile := CurrentSong.Path.Append(CurrentSong.Video);
-  if (Ini.VideoEnabled = 1) and CurrentSong.Video.IsSet() and VideoFile.IsFile then
+  // the audience of the career is more interesting than the video
+  if (Ini.VideoEnabled = 1) and CurrentSong.Video.IsSet() and VideoFile.IsFile and not CareerLive then
   begin
     fVideoClip := VideoPlayback.Open(VideoFile);
     if (fVideoClip <> nil) then
@@ -1225,7 +1243,9 @@ begin
   {*
    * set background to: visualization (Overwrites all)
    *}
-  if (TVisualizerOption(Ini.VisualizerOption) in [voOn]) then
+  if CareerLive then
+    FreeAndNil(Tex_Background)
+  else if (TVisualizerOption(Ini.VisualizerOption) in [voOn]) then
   begin
     fShowVisualization := true;
     fCurrentVideo := Visualization.Open(PATH_NONE);
@@ -1739,7 +1759,10 @@ begin
           for I := 0 to num - 1 do
             Player[I] := PlaylistMedley.Stats[len].Player[I];
 
-        Party.CallAfterSing;
+        if CareerLive then
+          CareerStage.Finish
+        else
+          Party.CallAfterSing;
         FadeOut:=true;
       end;
     end;
@@ -1833,6 +1856,9 @@ begin
       // apply line-bonus
       CurrentPlayer.ScoreLine :=
         CurrentPlayer.ScoreLine + LineBonus * LinePerfection;
+
+      if CareerLive and (PlayerIndex = 0) then
+        CareerStage.LineEnd(SentenceIndex, LinePerfection);
 
       // spawn rating pop-up
       Rating := Round(LinePerfection * MAX_LINE_RATING);
@@ -1933,7 +1959,8 @@ begin
     PlaylistMedley.ApplausePlayed:=true;
 
     AudioPlayback.Fade(CurrentSong.Medley.FadeOut_time, 0.1);
-    AudioPlayback.PlaySound(SoundLib.Applause);
+    if not CareerLive or CareerStage.Applause then
+      AudioPlayback.PlaySound(SoundLib.Applause);
   end;
 end;
 

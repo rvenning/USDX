@@ -2071,7 +2071,8 @@ begin
                           cTexSmoothBorder + Ceil(fOutset)];
     // get next lower line offset, use pitch instead of width as it tells
     // us the storage direction of the lines. In addition a line might be padded.
-    BitmapLine := @BitmapBuffer[Y * Bitmap.pitch];
+    // Not with an index: TByteArray ends at 32 KiB, wide letters in large sizes need more.
+    BitmapLine := PByteArray(PtrInt(BitmapBuffer) + PtrInt(Y) * Bitmap.pitch);
 
     // check for pixel mode and copy pixels
     // Should be 8 bit gray, but even with FT_RENDER_MODE_NORMAL, freetype

@@ -106,6 +106,11 @@ begin
         end;
       end;
 
+      SDLK_H: begin
+        ScreenCareer.Open;
+        Exit;
+      end;
+
       SDLK_J: begin
         FadeTo(@ScreenJukeboxPlaylist, SoundLib.Start);
         Exit;
@@ -251,6 +256,9 @@ begin
         begin
           Result := false;
         end;
+
+        if Interaction = MAIN_CAREER then
+          ScreenCareer.Open;
       end;
       {**
        * Up and Down could be done at the same time,
@@ -337,6 +345,9 @@ begin
   AddButton(Theme.Main.ButtonExit);
 
   if Theme.StageLook then
+    AddButton(Theme.Main.ButtonAbout); // the career
+
+  if Theme.StageLook then
     for I := 0 to MAIN_TILES - 1 do
     begin
       Tile := MainStageTile(I);
@@ -376,7 +387,10 @@ begin
   if Theme.StageLook then
   begin
     Result := DrawBG;
-    MainStageDraw(Interaction, Theme.Main.DescriptionLong[Interaction]);
+    if Interaction = MAIN_CAREER then
+      MainStageDraw(Interaction, Language.Translate('CAREER_MENU'))
+    else
+      MainStageDraw(Interaction, Theme.Main.DescriptionLong[Interaction]);
   end
   else
     Result := inherited Draw;
@@ -400,6 +414,8 @@ end;
 procedure TScreenMain.SetInteraction(Num: integer);
 begin
   inherited SetInteraction(Num);
+  if Interaction > High(Theme.Main.Description) then
+    Exit;
   Text[TextDescription].Text     := Theme.Main.Description[Interaction];
   Text[TextDescriptionLong].Text := Theme.Main.DescriptionLong[Interaction];
 end;

@@ -22,7 +22,8 @@ type
   end;
 
 const
-  MAIN_TILES = 8;
+  MAIN_TILES = 9;
+  MAIN_CAREER = 8;
 
 function  MainStageTile(Index: integer): TMainTile;
 
@@ -56,7 +57,8 @@ const
   COVER_SECONDS = 5;
 
   Captions: array[0..MAIN_TILES-1] of string = (
-    'SING_SING', 'SING_MULTI', 'SING_JUKEBOX', 'SING_STATS', 'SING_EDITOR', 'SING_OPTIONS', 'SING_ABOUT', 'SING_EXIT');
+    'SING_SING', 'SING_MULTI', 'SING_JUKEBOX', 'SING_STATS', 'SING_EDITOR', 'SING_OPTIONS', 'SING_ABOUT', 'SING_EXIT',
+    'CAREER_TITLE');
 
 type
   TShownCover = record
@@ -82,12 +84,12 @@ begin
   Result.W := Hero;
   Result.H := BIG_H;
   case Index of
-    1, 2:
+    1, 2, MAIN_CAREER:
       begin
         Result.X := LEFT_X + Hero + Gx;
         Result.W := Side;
-        Result.H := (BIG_H - GAP) / 2;
-        Result.Y := TOP_Y + (Index - 1) * (Result.H + GAP);
+        Result.H := (BIG_H - 2 * GAP) / 3;
+        Result.Y := TOP_Y + (Index mod MAIN_CAREER) * (Result.H + GAP);
       end;
     3..7:
       begin
@@ -104,30 +106,32 @@ begin
   Result := Index;
   if DX > 0 then
     case Index of
-      0: Result := 1;
-      1, 2: Result := 0;
+      0: Result := MAIN_CAREER;
+      1, 2, MAIN_CAREER: Result := 0;
       7: Result := 3;
       else Result := Index + 1;
     end
   else if DX < 0 then
     case Index of
-      0: Result := 1;
-      1, 2: Result := 0;
+      0: Result := MAIN_CAREER;
+      1, 2, MAIN_CAREER: Result := 0;
       3: Result := 7;
       else Result := Index - 1;
     end
   else if DY > 0 then
     case Index of
       0: Result := 3;
+      MAIN_CAREER: Result := 1;
       1: Result := 2;
       2: Result := 6;
       3..5: Result := 0;
-      else Result := 1;
+      else Result := MAIN_CAREER;
     end
   else if DY < 0 then
     case Index of
       0: Result := 3;
-      1: Result := 6;
+      MAIN_CAREER: Result := 6;
+      1: Result := MAIN_CAREER;
       2: Result := 1;
       3..5: Result := 0;
       else Result := 2;
@@ -194,6 +198,8 @@ begin
         StageArc(X, Y, R * 0.8, R * 0.16, -Pi / 2 + 0.65, 1.5 * Pi - 0.65, Col, Alpha);
         StageRect(X - StageW(R * 0.08), Y - R * 0.95, StageW(R * 0.16), R * 0.85, R * 0.08, Col, Alpha);
       end;
+    MAIN_CAREER:
+      StageStar(X, Y, R * 1.15, Col, Alpha, 0.12 * Sin(StageTime * 1.3));
   end;
 end;
 
@@ -280,7 +286,7 @@ begin
   F := Focus[Index];
   T := MainStageTile(Index);
   Grow := F * 4;
-  if Index > 2 then
+  if Index in [3..7] then
     Grow := F * 2.5;
   T.X := T.X - StageW(Grow);
   T.W := T.W + 2 * StageW(Grow);
@@ -293,6 +299,7 @@ begin
     0: Col := STAGE_CORAL;
     1: Col := STAGE_TEAL;
     2: Col := STAGE_AMBER;
+    MAIN_CAREER: Col := StageColor(0.62, 0.36, 0.92);
   end;
   StageShadow(T.X, T.Y + 6, T.W, T.H, 26, STAGE_BLACK, 0.45);
   if F > 0.01 then
@@ -300,7 +307,7 @@ begin
   Text := STAGE_TEXT;
   if Index = 0 then
     StageGradient(T.X, T.Y, T.W, T.H, 18, StageMix(Col, STAGE_AMBER, 0.22), StageMix(Col, STAGE_INK, 0.28), 1, 1)
-  else if Index < 3 then
+  else if not (Index in [3..7]) then
     StageGradient(T.X, T.Y, T.W, T.H, 18, StageMix(Col, STAGE_INK, 0.30), StageMix(Col, STAGE_INK, 0.58), 1, 1)
   else
     StageGradient(T.X, T.Y, T.W, T.H, 14, StageMix(StageMix(Col, STAGE_LINE, F * 0.8), STAGE_WHITE, 0.04), StageMix(Col, STAGE_LINE, F * 0.6), 0.96, 0.96);
@@ -315,10 +322,10 @@ begin
           StageText(T.X + StageW(28), T.Y + T.H - 42, 18, IntToStr(Songs.SongList.Count) + ' ' + Language.Translate('SING_SONGS_IN_CAT'),
             Text, 0.85, taLeft, false, T.W * 0.4);
       end;
-    1, 2:
+    1, 2, MAIN_CAREER:
       begin
-        Icon(Index, T.X + StageW(52), T.Y + 48, 25, STAGE_WHITE, 0.96);
-        StageText(T.X + StageW(22), T.Y + T.H - 48, 30, Caption, Text, 1, taLeft, true, T.W - StageW(40));
+        Icon(Index, T.X + StageW(46), T.Y + T.H / 2, 22, STAGE_WHITE, 0.96);
+        StageText(T.X + StageW(86), T.Y + T.H / 2 - 18, 28, Caption, Text, 1, taLeft, true, T.W - StageW(98));
       end;
     else
       begin
@@ -327,7 +334,7 @@ begin
       end;
   end;
   if F > 0.01 then
-    StageOutline(T.X - StageW(4), T.Y - 4, T.W + StageW(8), T.H + 8, IfThen(Index < 3, 21, 17), 2.4, STAGE_TEXT, F);
+    StageOutline(T.X - StageW(4), T.Y - 4, T.W + StageW(8), T.H + 8, IfThen(Index in [3..7], 17, 21), 2.4, STAGE_TEXT, F);
 end;
 
 procedure MainStageDraw(Selected: integer; const Description: UTF8String);

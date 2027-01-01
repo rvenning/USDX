@@ -30,6 +30,8 @@ type
    * Rates how difficult the notes of a song are. The result does not depend on other
    * songs, so it never changes when songs are added.
    *}
+  TSongMood = (moNone, moLove, moHeartache, moParty);
+
   TDifficultyMeter = record
     private
       Starts, Durations, Tones: array[0..1] of array of integer;
@@ -41,6 +43,10 @@ type
       procedure Reset;
       procedure AddNote(Track, Start, Duration, Tone: integer);
       procedure AddRap;
+      // 0: long notes .. 1: quick words, -1: unknown. An estimate from the notes and the genre
+      function  Pace(BPM: double; const Families: TGenreFamilies): single;
+      // seconds of the longest sung note
+      function  LongestNote(BPM: double): single;
       // 0: cannot be rated. The BPM are those of TSong, four times the value of the file
       function  Value(BPM: double): single;
       property  LastBeat: integer read fLastBeat;
@@ -48,6 +54,8 @@ type
 
 // the first family is the one a song is sorted by
 procedure FindGenreFamilies(const Genre: UTF8String; out Families: TGenreFamilies; out Main: TGenreFamily);
+// what the lyrics are about, from single words. Only for English
+function  FindMood(const Lyrics: UTF8String): TSongMood;
 function  DifficultyStars(Value: single): integer; // 1..MAX_STARS, 0: not rated
 
 // decades fit into a set: 0: unknown, 1: 1810 or before .. 31: 2110
@@ -299,6 +307,116 @@ begin
     Exit;
   // the harder part of a duet counts
   Result := Max(TrackValue(0, 60 / BPM), TrackValue(1, 60 / BPM));
+end;
+
+function TDifficultyMeter.Pace(BPM: double; const Families: TGenreFamilies): single;
+var
+  I, N, Bin: integer;
+  Busy, Gaps: array[0..200] of integer;
+  Notes, Gap, Length_: double;
+begin
+  N := Counts[0];
+  if (BPM <= 0) or (N < 20) then
+    Exit(-1);
+  FillChar(Gaps, SizeOf(Gaps), 0);
+  FillChar(Busy, SizeOf(Busy), 0);
+  Notes := 0;
+  // 20 ms: time from one note to the next, pauses between the lines do not count
+  for I := 1 to N - 1 do
+  begin
+    Gap := (Starts[0][I] - Starts[0][I - 1]) * 60 / BPM;
+    if Gap < 2 then
+    begin
+      Bin := EnsureRange(Round(Gap * 50), 0, 200);
+      Inc(Gaps[Bin]);
+      Notes := Notes + 1;
+    end;
+    Inc(Busy[EnsureRange(Round(Durations[0][I] * 60 / BPM * 50), 0, 200)]);
+  end;
+  Gap := Quantile(Gaps, Round(Notes), 0.5) / 50;
+  Length_ := Quantile(Busy, N - 1, 0.5) / 50;
+  // 0.17 s from note to note is quick, 0.48 s slow
+  Result := 0.75 * EnsureRange((0.48 - Gap) / 0.31, 0, 1) + 0.25 * EnsureRange((0.40 - Length_) / 0.28, 0, 1);
+  if gfDance in Families then
+    Result := Result + 0.30;
+  if gfMetal in Families then
+    Result := Result + 0.15;
+  if (gfHipHop in Families) or (gfRock in Families) then
+    Result := Result + 0.08;
+  if gfSoundtrack in Families then
+    Result := Result - 0.08;
+  Result := EnsureRange(Result, 0, 1);
+end;
+
+function TDifficultyMeter.LongestNote(BPM: double): single;
+var
+  I: integer;
+begin
+  Result := 0;
+  if BPM > 0 then
+    for I := 0 to Counts[0] - 1 do
+      Result := Max(Result, Min(12, Durations[0][I] * 60 / BPM));
+end;
+
+function FindMood(const Lyrics: UTF8String): TSongMood;
+const
+  LOVE: array[0..13] of string = ('love', 'lovin', 'heart', 'kiss', 'darling', 'forever', 'baby', 'honey', 'beautiful',
+      'loving', 'hold you', 'marry', 'loved', 'angel');
+  SAD: array[0..19] of string = ('goodbye', 'cry', 'crying', 'tears', 'alone', 'lonely', 'broken', 'hurt', 'gone', 'pain',
+      'lost', 'miss', 'sorry', 'without you', 'leave', 'die', 'apart', 'cold', 'empty', 'fall apart');
+  FUN: array[0..16] of string = ('dance', 'dancing', 'party', 'tonight', 'friday', 'saturday', 'jump', 'shake', 'rock',
+      'music', 'boogie', 'groove', 'move', 'hands', 'dj', 'everybody', 'wake me up');
+var
+  S: UTF8String;
+  I, Words: integer;
+  L, H, F, Best: double;
+
+  function Count(const List: array of string): double;
+  var
+    K, P: integer;
+    Word_: UTF8String;
+  begin
+    Result := 0;
+    for K := 0 to High(List) do
+    begin
+      Word_ := ' ' + List[K] + ' ';
+      P := Pos(Word_, S);
+      while P > 0 do
+      begin
+        Result := Result + 1;
+        P := Pos(Word_, S, P + Length(Word_) - 1);
+      end;
+    end;
+  end;
+
+begin
+  S := ' ' + LowerCase(Lyrics) + ' ';
+  Words := 0;
+  for I := 1 to Length(S) do
+    if S[I] in ['a'..'z', #128..#255] then
+      Continue
+    else
+    begin
+      if S[I] = '''' then
+        Continue;
+      S[I] := ' ';
+      if (I > 1) and (S[I - 1] <> ' ') then
+        Inc(Words);
+    end;
+  if Words < 40 then
+    Exit(moNone);
+  L := Count(LOVE) / Words;
+  H := 1.3 * Count(SAD) / Words;
+  F := 1.5 * Count(FUN) / Words;
+  Best := Max(L, Max(H, F));
+  if Best < 0.017 then
+    Result := moNone
+  else if Best = F then
+    Result := moParty
+  else if Best = H then
+    Result := moHeartache
+  else
+    Result := moLove;
 end;
 
 function DifficultyStars(Value: single): integer;

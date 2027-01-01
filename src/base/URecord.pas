@@ -93,6 +93,7 @@ type
       AnalysisBufferSize: integer; // number of samples of BufferArray to analyze
 
       LogBuffer:   TMemoryStream;              // full buffer
+      KeepAll:     boolean;                    // fill LogBuffer
 
       // pitch detection
       // TODO: remove ToneValid, set Tone/ToneAbs=-1 if invalid instead
@@ -407,7 +408,7 @@ begin
   end;
 
   // save capture-data to BufferLong if enabled
-  if (Ini.SavePlayback = 1) then
+  if (Ini.SavePlayback = 1) or KeepAll then
   begin
     // this is just for debugging (approx 15MB per player for a 3min song!!!)
     // For an in-game replay-mode we need to compress data so we do not

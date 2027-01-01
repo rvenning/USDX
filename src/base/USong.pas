@@ -157,6 +157,9 @@ type
     GenreFamilies: TGenreFamilies;
     GenreFamily:   TGenreFamily; // the one to sort by
     Difficulty: single; // 0: cannot be rated, see USongTraits
+    Pace:     single;  // 0: long notes .. 1: quick words, -1: unknown
+    Mood:       TSongMood;
+    LongNote:   single;  // seconds
     Seconds:    integer; // until the last note, about the length of the song
 
     Title:      UTF8String;
@@ -1910,6 +1913,9 @@ begin
   GenreFamilies := [gfNone];
   GenreFamily := gfNone;
   Difficulty := 0;
+  Pace := -1;
+  Mood := moNone;
+  LongNote := 0;
   Seconds := 0;
   Tags := '';
 
@@ -1952,7 +1958,7 @@ end;
 procedure TSong.FindTraits(SongFile: TTextFileStream);
 var
   Meter: TDifficultyMeter;
-  Line: RawByteString;
+  Line, Lyrics: RawByteString;
   Track, Offset, Start, Duration, Tone, Pos: integer;
 
   function NextInt(out Value: integer): boolean;
@@ -1979,6 +1985,7 @@ var
 begin
   FindGenreFamilies(Genre, GenreFamilies, GenreFamily);
   Meter.Reset;
+  Lyrics := '';
   Track := 0;
   Offset := 0;
   SongFile.Position := 0;
@@ -1990,7 +1997,11 @@ begin
     case Line[1] of
       ':', '*':
         if NextInt(Start) and NextInt(Duration) and NextInt(Tone) then
+        begin
           Meter.AddNote(Track, Offset + Start, Duration, Tone);
+          // the syllables with the spaces between the words
+          Lyrics := Lyrics + Copy(Line, Pos + 1, MaxInt);
+        end;
       'R', 'G':
         Meter.AddRap;
       'P':
@@ -2000,14 +2011,20 @@ begin
           Offset := 0;
         end;
       '-':
+      begin
+        Lyrics := Lyrics + ' ';
         // the lines of a relative file start with 0 again
         if Relative and NextInt(Start) and NextInt(Duration) then
           Inc(Offset, Duration);
+      end;
       'E':
         Break;
     end;
   end;
   Difficulty := Meter.Value(BPM);
+  Pace := Meter.Pace(BPM, GenreFamilies);
+  LongNote := Meter.LongestNote(BPM);
+  Mood := FindMood(Lyrics);
   if BPM > 0 then
     Seconds := EnsureRange(Round(GAP / 1000 + Meter.LastBeat * 60 / BPM), 0, 3600);
 end;

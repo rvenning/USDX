@@ -99,9 +99,14 @@ procedure StageText(X, Y, Size: single; const S: UTF8String; const Col: TRGB; Al
     Align: TTextAlign = taLeft; Bold: boolean = false; MaxWidth: single = 0);
 function  StageTextWidth(Size: single; const S: UTF8String; Bold: boolean = false): single;
 function  StageFitText(Size: single; const S: UTF8String; Bold: boolean; MaxWidth: single): UTF8String;
+// text with line breaks, \n starts a new paragraph. Returns the height. Alpha = 0: only measures it
+function  StageParagraph(X, Y, Size, MaxWidth: single; const S: UTF8String; const Col: TRGB; Alpha: single = 1;
+    Align: TTextAlign = taLeft; Bold: boolean = false): single;
 
 { composed elements }
 procedure StageBackground(Dim: single = 0);
+// light cone from a lamp above the screen. Angle: 0: down
+procedure StageBeam(X, Angle, Spread, Alpha: single; const Col: TRGB);
 // button in the look of the theme, Focus: 0..1
 procedure StageButton(X, Y, W, H: single; const Col: TRGB; Alpha, Focus: single);
 // returns the used width. Key 'Arrows' is drawn as a symbol
@@ -120,6 +125,7 @@ implementation
 
 uses
   Math,
+  SysUtils,
   sdl2,
   UGraphic,
   UPath,
@@ -738,7 +744,60 @@ begin
   PrintText(Fitted);
 end;
 
+function StageParagraph(X, Y, Size, MaxWidth: single; const S: UTF8String; const Col: TRGB; Alpha: single;
+    Align: TTextAlign; Bold: boolean): single;
+var
+  Rest, Line, Word_, Part: UTF8String;
+  P, Q: integer;
+  LineH: single;
+
+  procedure Put;
+  begin
+    StageText(X, Y + Result, Size, Line, Col, Alpha, Align, Bold);
+    Result := Result + LineH;
+    Line := '';
+  end;
+
+begin
+  LineH := Size * 1.34;
+  Result := 0;
+  Rest := StringReplace(S, '\n', #10, [rfReplaceAll]);
+  while Rest <> '' do
+  begin
+    P := Pos(#10, Rest);
+    if P = 0 then
+      P := Length(Rest) + 1;
+    Part := Copy(Rest, 1, P - 1);
+    Delete(Rest, 1, P);
+    Line := '';
+    while Part <> '' do
+    begin
+      Q := Pos(' ', Part);
+      if Q = 0 then
+        Q := Length(Part) + 1;
+      Word_ := Copy(Part, 1, Q - 1);
+      Delete(Part, 1, Q);
+      if (Line <> '') and (StageTextWidth(Size, Line + ' ' + Word_, Bold) > MaxWidth) then
+        Put;
+      if Line <> '' then
+        Line := Line + ' ';
+      Line := Line + Word_;
+    end;
+    Put;
+    if Rest <> '' then
+      Result := Result + 0.4 * LineH;
+  end;
+end;
+
 { composed elements }
+
+procedure Beam(X, Angle, Spread, Alpha: single; const Col: TRGB); forward;
+
+procedure StageBeam(X, Angle, Spread, Alpha: single; const Col: TRGB);
+begin
+  Beam(X, Angle, Spread, Alpha, Col);
+  Flush(nil);
+end;
 
 // light cone from a lamp above the screen
 procedure Beam(X, Angle, Spread, Alpha: single; const Col: TRGB);

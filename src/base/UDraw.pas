@@ -98,6 +98,7 @@ var
 implementation
 
 uses
+  UCareerStage,
   SysUtils,
   Math,
   UText,
@@ -386,6 +387,9 @@ end;
 
 procedure SingDrawOscilloscopes;
 begin;
+  // there is the audience
+  if CareerLive then
+    Exit;
   if PlayersPlay = 1 then
     SingDrawOscilloscope(Theme.Sing.Solo1PP1.Oscilloscope, 0);
 

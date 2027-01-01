@@ -70,6 +70,7 @@ uses
   UScreenScore,
   UScreenHighScores,
   UScreenFinale,
+  UScreenCareer,
   UScreenNext,
   UScreenEditSub,
   UScreenEdit,
@@ -150,6 +151,7 @@ var
   ScreenHighScores:   TScreenHighScores;
   ScreenNext:         TScreenNext;
   ScreenFinale:       TScreenFinale;
+  ScreenCareer:       TScreenCareer;
   ScreenOptions:          TScreenOptions;
   ScreenOptionsGame:      TScreenOptionsGame;
   ScreenOptionsGraphics:  TScreenOptionsGraphics;
@@ -1025,6 +1027,7 @@ begin
   ScreenHighScores :=       TScreenHighScores.Create;
   ScreenNext :=             TScreenNext.Create;
   ScreenFinale :=           TScreenFinale.Create;
+  ScreenCareer :=           TScreenCareer.Create;
   SetLoadingTitle('Loading ScreenOptions & ScreenOptionsGame');
   ScreenOptions :=          TScreenOptions.Create;
   ScreenOptionsGame :=      TScreenOptionsGame.Create;
@@ -1181,6 +1184,7 @@ begin
   FreeAndNil(ScreenHighScores);
   FreeAndNil(ScreenNext);
   FreeAndNil(ScreenFinale);
+  FreeAndNil(ScreenCareer);
   FreeAndNil(ScreenOpen);
   FreeAndNil(ScreenAbout);
   //ScreenSingModi.Free;

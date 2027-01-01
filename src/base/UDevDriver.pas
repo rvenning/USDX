@@ -40,6 +40,7 @@ uses
   SysUtils,
   sdl2,
   UBeatTimer,
+  UCareerStage,
   UDisplay,
   UGraphic,
   UImage,
@@ -67,6 +68,8 @@ var
   RepeatDelay: integer = 0;
   RepeatKey: string = '';
   Singing: boolean = false;
+  AutoUntil: integer = -1;
+  AutoWait: cardinal = 0;
   LastSing: cardinal = 0;
   Phase: array[0..MAX_SINGERS-1] of double;
   CurTone: array[0..MAX_SINGERS-1] of double;
@@ -305,6 +308,28 @@ begin
       Sound.AnalysisBuffer[I] := Round(S);
     end;
     Sound.UnlockAnalysisBuffer;
+    if Sound.KeepAll then
+      Sound.LogBuffer.Write(Sound.AnalysisBuffer[4096 - Count], Count * SizeOf(smallint));
+  end;
+end;
+
+{ plays a career on the real screens until this gig, 99: to the end }
+procedure AutoCareer;
+begin
+  if (AutoUntil < 0) or Assigned(Display.NextScreen) or (SDL_GetTicks < AutoWait) then
+    Exit;
+  AutoWait := SDL_GetTicks + 900;
+  if CareerLive then
+  begin
+    if (Display.CurrentScreen = @ScreenSing) and (LyricsState.MidBeatD > CurrentSong.Medley.StartBeat) then
+      CareerStage.Simulate(0.25 + 0.7 * Random);
+  end
+  else if (Display.CurrentScreen = @ScreenCareer) then
+  begin
+    if ScreenCareer.Reached(AutoUntil) then
+      AutoUntil := -1
+    else
+      ScreenCareer.Step;
   end;
 end;
 
@@ -357,6 +382,7 @@ procedure DevDriverTick;
 var
   S, Cmd, A, B: string;
   Args: TStringList;
+  I: integer;
 begin
   if not Loaded then
   begin
@@ -384,6 +410,7 @@ begin
 
   if Singing then
     FeedSingers;
+  AutoCareer;
 
   while true do
   begin
@@ -441,8 +468,37 @@ begin
       else if Cmd = 'wheel' then PushMouse(SDL_MOUSEWHEEL, 0, 0, StrToInt(A))
       else if Cmd = 'shot' then ShotName := A
       else if Cmd = 'state' then SayState
+      else if Cmd = 'traits' then
+      begin
+        for I := 0 to High(CatSongs.Song) do
+          with CatSongs.Song[I] do
+            if not Main then
+              Say(Format('trait %.2f %d %.1f %d %d | %s - %s | %s', [Pace, Ord(Mood), LongNote, DifficultyStars(Difficulty), Year, Artist, Title, Genre]));
+      end
       else if Cmd = 'pitchtest' then PitchTest
       else if Cmd = 'sing' then Singing := A = 'on'
+      else if Cmd = 'careerauto' then AutoUntil := StrToInt(A)
+      else if Cmd = 'careerwait' then
+      begin
+        if AutoUntil >= 0 then
+          Dec(Line)
+        else
+          Say('career: ' + ScreenCareer.Status);
+        Exit;
+      end
+      else if Cmd = 'careerdrop' then
+      begin
+        AudioPlayback.Position := CareerStage.DropTime;
+        LyricsState.SetCurrentTime(CareerStage.DropTime);
+      end
+      else if Cmd = 'careerstep' then ScreenCareer.Step
+      else if Cmd = 'careerskip' then ScreenCareer.Skip(StrToInt(A), 0.65)
+      // ends the song of the career as if it was sung like this, 0..1
+      else if Cmd = 'careersong' then
+      begin
+        if CareerLive then
+          CareerStage.Simulate(StrToFloatDef(A, 0.7))
+      end
       else if Cmd = 'seek' then
       begin
         AudioPlayback.Position := StrToFloat(A);
