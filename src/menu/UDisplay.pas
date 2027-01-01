@@ -166,7 +166,11 @@ const
 implementation
 
 uses
+  UCoverCache,
+  UQueueHost,
   UText,
+  UStage,
+  UThemes,
   StrUtils,
   UCommandLine,
   UGraphic,
@@ -311,14 +315,19 @@ function TDisplay.Draw: boolean;
 var
   S:               integer;
   FadeStateSquare: real;
+  Zoom:            real;
   FadeW, FadeH:    real;
   FadeCopyW, FadeCopyH: integer;
 
 begin
   Result := true;
+  StageBeginFrame;
+  CoverCacheNextFrame;
 
   for S := 1 to Screens do
   begin
+    if S = 2 then
+      StageDelta := 0; // animations advance once per frame
     ScreenAct := S;
     Renderer.SetViewPort((S-1) * ScreenWPerScreen, 0, ScreenWPerScreen, ScreenH);
 
@@ -358,6 +367,8 @@ begin
         ScreenPopupScoreDownload.Draw
       else if (ScreenPopupHelp <> nil) and ScreenPopupHelp.Visible then
         ScreenPopupHelp.Draw;
+
+      DrawQueueNotice;
 
       // fade
       FadeStartTime := 0;
@@ -441,6 +452,15 @@ begin
           FadeStateSquare := 0 // for first screen if screens = 2
         else
           FadeStateSquare := sqr((SDL_GetTicks - FadeStartTime) / FADE_DURATION);
+        Zoom := FadeStateSquare / 2;
+        if Theme.StageLook then
+        begin
+          // reacts at once and ends softly, the old screen moves only a little towards the player
+          FadeStateSquare := EaseOut(Sqrt(FadeStateSquare));
+          Zoom := 0.025 * FadeStateSquare;
+          if FadeStateSquare > 0.995 then
+            FadeStateSquare := 1;
+        end;
 
         if (FadeStateSquare < 1) then
         begin
@@ -453,10 +473,10 @@ begin
             W := RenderW;
             H := RenderH;
             Alpha := 1 - FadeStateSquare;
-            TexX1 := (0+FadeStateSquare/2)*FadeW;
-            TexY1 := (1-FadeStateSquare/2)*FadeH;
-            TexX2 := (1-FadeStateSquare/2)*FadeW;
-            TexY2 := (0+FadeStateSquare/2)*FadeH;
+            TexX1 := (0+Zoom)*FadeW;
+            TexY1 := (1-Zoom)*FadeH;
+            TexX2 := (1-Zoom)*FadeW;
+            TexY2 := (0+Zoom)*FadeH;
           end;
           Renderer.DepthTest := false;
           Renderer.DrawTexture(FadeTex[S-1]);

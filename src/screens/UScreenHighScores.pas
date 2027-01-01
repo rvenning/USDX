@@ -102,6 +102,7 @@ uses
   UMain,
   UIni,
   UNote,
+  UQueueHost,
   UUnicodeUtils;
 
 function TrackNumber(TrackMask: integer): integer;
@@ -327,7 +328,7 @@ begin
         begin
           if (not IsFadingOut) then
           begin
-            FadeTo(@ScreenSong);
+            FadeTo(AfterSong);
             IsFadingOut := true;
           end;
         end;
@@ -429,7 +430,7 @@ begin
   Text[TextArtistTitle].Text := CurrentSong.Artist + ' - ' + CurrentSong.Title;
 
   if Length(CurrentSong.Score[Player[0].Level]) = 0 then
-    FadeTo(@ScreenSong); //if there are no scores to show, go to next screen
+    FadeTo(AfterSong); //if there are no scores to show, go to next screen
 
   ShowScoresForDifficulty(Player[0].Level);
 end;

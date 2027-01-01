@@ -44,11 +44,11 @@ uses
   UPath;
 type
   TBackgroundType =
-    (bgtNone, bgtColor, bgtTexture, bgtVideo, bgtFade, bgtAuto);
+    (bgtNone, bgtColor, bgtTexture, bgtVideo, bgtFade, bgtStage, bgtAuto);
 
 const
   BGT_Names: array [TBackgroundType] of string =
-    ('none', 'color', 'texture', 'video', 'fade', 'auto');
+    ('none', 'color', 'texture', 'video', 'fade', 'stage', 'auto');
 
 type
   TThemeBackground = record
@@ -1138,6 +1138,7 @@ type
     function ReadBool(const Sections: TThemeSectionList; const Key: string; DefaultValue: boolean): boolean;
     function ReadFloat(const Sections: TThemeSectionList; const Key: string; DefaultValue: real): real;
   public
+    StageLook:        boolean; // the theme uses the look of UStage (Look=Stage)
     Themes:           array of TThemeEntry;
     Loading:          TThemeLoading;
     Main:             TThemeMain;
@@ -1493,6 +1494,7 @@ begin
       Skin.LoadSkin(ISkin[Ini.SkinNo], Themes[ThemeNum].Name);
 
       LoadColors;
+      StageLook := SameText(ThemeIni.ReadString('Theme', 'Look', ''), 'Stage');
 
 //      ThemeIni.Free;
 //      ThemeIni := TIniFile.Create('Themes\Singstar\Main.ini');
@@ -2337,6 +2339,8 @@ begin
       Break;
     end;
   end;
+  if StageLook and (ThemeBackground.BGType = bgtAuto) then
+    ThemeBackground.BGType := bgtStage;
   ThemeBackground.Tex     := ReadString(SectionList, 'Tex', '');
   ThemeBackground.Color.R := ReadFloat(SectionList, 'ColR', 1);
   ThemeBackground.Color.G := ReadFloat(SectionList, 'ColG', 1);
@@ -2465,6 +2469,8 @@ begin
   ThemeStatic.H := ReadInteger(SectionList, 'H', 0);
   ThemeStatic.Alpha := ReadFloat(SectionList, 'Alpha', 1);
   ThemeStatic.Typ   := ParseTextureType(ReadString(SectionList, 'Type', ''), TEXTURE_TYPE_PLAIN);
+  if Skin.IsPanel(ThemeStatic.Tex) then
+    ThemeStatic.Typ := TEXTURE_TYPE_PANEL;
   ThemeStatic.Color := ReadString(SectionList, 'Color', '');
   ThemeStatic.TexX1 := ReadFloat(SectionList, 'TexX1', 0);
   ThemeStatic.TexY1 := ReadFloat(SectionList, 'TexY1', 0);
@@ -2627,6 +2633,8 @@ begin
   ThemeButton.W := ReadInteger (SectionList, 'W', 0);
   ThemeButton.H := ReadInteger (SectionList, 'H', 0);
   ThemeButton.Typ := ParseTextureType(ReadString(SectionList, 'Type', ''), TEXTURE_TYPE_PLAIN);
+  if Skin.IsPanel(ThemeButton.Tex) then
+    ThemeButton.Typ := TEXTURE_TYPE_PANEL;
 
   //Reflection Mod
   ThemeButton.Reflection := ReadBool(SectionList, 'Reflection', false);
@@ -2723,8 +2731,12 @@ begin
 
   ThemeSelectS.Tex := ReadString(SectionList, 'Tex', '');
   ThemeSelectS.Typ := ParseTextureType(ReadString(SectionList, 'Type', ''), TEXTURE_TYPE_PLAIN);
+  if Skin.IsPanel(ThemeSelectS.Tex) then
+    ThemeSelectS.Typ := TEXTURE_TYPE_PANEL;
   ThemeSelectS.TexSBG := ReadString(SectionList, 'TexSBG', '');
   ThemeSelectS.TypSBG := ParseTextureType(ReadString(SectionList, 'TypeSBG', ''), TEXTURE_TYPE_PLAIN);
+  if Skin.IsPanel(ThemeSelectS.TexSBG) then
+    ThemeSelectS.TypSBG := TEXTURE_TYPE_PANEL;
 
   ThemeSelectS.X := ReadInteger(SectionList, 'X', 0);
   ThemeSelectS.Y := ReadInteger(SectionList, 'Y', 0);
@@ -2873,19 +2885,25 @@ begin
     Color[C].RGB.B := StrToInt(S)/255;
   end;
 
-  // skin color
+  // skin color, a theme with a palette of its own defines these names itself
   SetLength(Color, SL.Count + 3);
   C := SL.Count;
-  Color[C].Name := 'ColorDark';
   Color[C].RGB := GetSystemColor(Skin.Color);  //Ini.Color);
+  if ColorExists('ColorDark') >= 0 then
+    Color[C].RGB := Color[ColorExists('ColorDark')].RGB;
+  Color[C].Name := 'ColorDark';
 
   C := C+1;
+  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
+  if ColorExists('ColorLight') >= 0 then
+    Color[C].RGB := Color[ColorExists('ColorLight')].RGB;
   Color[C].Name := 'ColorLight';
-  Color[C].RGB := ColorSqrt(Color[C-1].RGB);
 
   C := C+1;
-  Color[C].Name := 'ColorLightest';
   Color[C].RGB := ColorSqrt(Color[C-1].RGB);
+  if ColorExists('ColorLightest') >= 0 then
+    Color[C].RGB := Color[ColorExists('ColorLightest')].RGB;
+  Color[C].Name := 'ColorLightest';
 
   LastC := C;
 
@@ -3755,7 +3773,7 @@ var
   prefix: string;
   SectionLIst: TThemeSectionList;
 begin
-  case (TSongMenuMode(Ini.SongMenu)) of
+  case (SongMenuLayout) of
     smRoulette: prefix := 'Roulette';
     smChessboard: prefix := 'Chessboard';
     else prefix := 'List';
@@ -3813,7 +3831,7 @@ begin
 
   // Song menu modes: 0 - roulette, 1 - chessboard, 2 - list
   
-  if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
+  if (SongMenuLayout = smChessboard) then
   begin
     Song.Cover.Rows := ReadInteger(SectionList, 'Rows', 4);
     Song.Cover.Cols := ReadInteger(SectionList, 'Cols', 4);
@@ -3831,7 +3849,7 @@ begin
   end;
 
 
-  if (TSongMenuMode(Ini.SongMenu) = smList) then
+  if (SongMenuLayout = smList) then
   begin
     Song.Cover.SelectX := ReadInteger(SectionList, 'SelectX', 300);
     Song.Cover.SelectY := ReadInteger(SectionList, 'SelectY', 120);

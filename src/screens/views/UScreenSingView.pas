@@ -216,6 +216,9 @@ var
 implementation
 
 uses
+  UCareerStage,
+  UStage,
+  USingPitchView,
   Classes,
   Math,
   UDatabase,
@@ -886,6 +889,16 @@ begin
     ScreenSing.fCurrentVideo.Draw;
   end;
 
+  if CareerLive then
+  begin
+    if ScreenSing.ShowFinish and not ScreenSing.Paused and (ScreenAct = 1) then
+      CareerStage.Update;
+    CareerStage.DrawBack;
+  end;
+
+  if PitchViewActive then
+    SingDrawStaves;
+
   // draw static menu (FG)
   ScreenSing.DrawFG;
 
@@ -942,6 +955,9 @@ begin
   if (ScreenSing.Settings.ScoresVisible) and ((Ini.SingScores = 1) or (Party.bPartyGame)) then
     ScreenSing.Scores.Draw;
 
+  if CareerLive then
+    CareerStage.DrawFront;
+
   FadeMessage();
 
   // draw pausepopup
@@ -968,8 +984,8 @@ begin
     ScreenSing.Statics[SongNameStatic].Texture.Alpha := 1;
     ScreenSing.Text[SongNameText].Alpha := 1;
 
-    ScreenSing.Statics[SongNameStatic].Visible := true;
-    ScreenSing.Text[SongNameText].Visible := true;
+    ScreenSing.Statics[SongNameStatic].Visible := not CareerLive; // it is shown above the audience
+    ScreenSing.Text[SongNameText].Visible := not CareerLive;
     DrawCountdown(GetTimeFromBeat(CurrentSong.Medley.StartBeat) - AudioPlayback.Position);
   end else
   begin
@@ -1219,6 +1235,9 @@ begin
   SetLength(QuadList, NumQuads);
   I := 0;
 
+  if Theme.StageLook then
+    StageRect(x, y, w, h, h / 2, STAGE_LINE, 0.55);
+
   // draw sentence boxes
   for CurrentTrack := 0 to High(CurrentSong.Tracks) do //for P1 of duet or solo lyrics, P2 of duet,..
   begin
@@ -1263,6 +1282,17 @@ begin
   QuadList[I].ColG := Theme.Sing.StaticTimeProgress.ColG;
   QuadList[I].ColB := Theme.Sing.StaticTimeProgress.ColB;
   QuadList[I].Alpha := 1;
+  if Theme.StageLook then
+  begin
+    // the empty last quad is the progress, drawn with round ends
+    SetLength(QuadList, I);
+    Renderer.DrawQuads(QuadList);
+    br := Min(br, w);
+    StageRect(x, y, Max(StageW(h), br), h, h / 2, STAGE_CORAL, 0.95);
+    StageGlow(x + br, y + h / 2, h * 3, STAGE_CORAL, 0.7);
+    StageDisc(x + br, y + h / 2, h * 0.95, STAGE_WHITE);
+    Exit;
+  end;
   Renderer.DrawQuads(QuadList);
 end;
 

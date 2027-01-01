@@ -110,6 +110,7 @@ type
       procedure DrawTriangles(TriangleList: TTriangleList); override;
       procedure DrawLines(LineList: TLineList); override;
       procedure DrawParticles(Texture: TTexture; ParticleList: TParticleList); override;
+      procedure DrawMesh(Texture: TTexture; const Vertices: TMeshVertexList; Count: integer); override;
       procedure DrawLineStrip(PointList: TPointList; ScaleX, ScaleY, TranslateX, TranslateY, ColR, ColG, ColB, Alpha: single); override;
       procedure SetBlend(Enabled: boolean); override;
       function GetBlend(): boolean; override;
@@ -1342,6 +1343,61 @@ begin
   glDrawElements(GL_TRIANGLES, NumQuads * 6, GL_UNSIGNED_INT, PGLvoid(EBOCursor * SizeOf(GLuint)));
   VBOCursor := VBOCursor + (NumQuads * QUAD_STRIDE);
   EBOCursor := EBOCursor + (NumQuads * 6);
+  {$IFDEF DEBUG_MODE}
+  RaiseExceptionIfError;
+  {$ENDIF};
+end;
+
+procedure TRenderer_OpenGLBase.DrawMesh(Texture: TTexture; const Vertices: TMeshVertexList; Count: integer);
+var
+  Buffer: PGLfloat;
+  Bytes: GLuint;
+  EquivalentQuads: GLuint;
+begin
+  if (Count > Length(Vertices)) then
+    Count := Length(Vertices);
+  if (Count < 3) then
+    Exit;
+  if (Texture <> nil) and (TTexture_OpenGL(Texture).TexID = 0) then
+    Texture := nil;
+
+  // Setup shader
+  if (SupportsVAO) then
+    glBindVertexArray(MainVAO)
+  else
+    BindMainVertexAttrib;
+  glUseProgram(MainProgram);
+  if (UpdateTransformMain) then
+  begin
+    UploadMatrix(TransformLocationMain, ProjectionMatrix);
+    UpdateTransformMain := false;
+  end;
+
+  // Map VBO to system memory
+  Bytes := VERTEX_STRIDE_BYTES * GLuint(Count);
+  Buffer := GetArrayBuffer(Bytes);
+  if (Buffer = nil) then
+    Exit;
+  Move(Vertices[0], Buffer^, VERTEX_STRIDE_BYTES * Count);
+
+  if (Texture = nil) then
+    glBindTexture(GL_TEXTURE_2D, WhiteTexture)
+  else
+    glBindTexture(GL_TEXTURE_2D, TTexture_OpenGL(Texture).TexID);
+
+  // Upload our vertex data to the GPU
+  UploadArray(Bytes);
+
+  // Soft edges must not hide what is drawn later at a lower z: meshes are tested
+  // against the depth buffer but do not write to it (see Solid in UStage)
+  glDepthMask(GL_FALSE);
+  glDrawArrays(GL_TRIANGLES, VBOCursor div VERTEX_STRIDE, Count);
+  glDepthMask(GL_TRUE);
+
+  // see DrawTriangles
+  EquivalentQuads := Bytes div QUAD_STRIDE_BYTES;
+  VBOCursor := VBOCursor + (EquivalentQuads * QUAD_STRIDE);
+  EBOCursor := EBOCursor + (EquivalentQuads * 6);
   {$IFDEF DEBUG_MODE}
   RaiseExceptionIfError;
   {$ENDIF};

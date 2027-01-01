@@ -361,7 +361,7 @@ begin
   try
     try
       // open source and target file (might throw an exception on error)
-      SourceFile := TFileStream.Create(Source.ToNative(), fmOpenRead);
+      SourceFile := TFileStream.Create(Source.ToNative(), fmOpenRead or fmShareDenyNone);
       TargetFile := TFileStream.Create(Target.ToNative(), fmCreate or fmOpenWrite);
 
       while true do
@@ -571,7 +571,7 @@ begin
   try
     try
       // open source and target file (might throw an exception on error)
-      SourceFile := TFileStream.Create(Source.ToNative(), fmOpenRead);
+      SourceFile := TFileStream.Create(Source.ToNative(), fmOpenRead or fmShareDenyNone);
       TargetFile := TFileStream.Create(Target.ToNative(), fmCreate or fmOpenWrite);
 
       while true do

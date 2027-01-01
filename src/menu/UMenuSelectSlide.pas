@@ -46,7 +46,9 @@ type
   TSelectSlide = class(IMenuWidget)
     private
       SelectBool:       boolean;
+      Focus:            single; // 0: not selected .. 1: selected, for the animation of panels
 
+      procedure DrawPanel;
       function AdjustOptionTextToFit(OptText: UTF8String): UTF8String;
     public
       // objects
@@ -181,9 +183,11 @@ implementation
 uses
   math,
   SysUtils,
+  UCommon,
   UGraphic,
   ULog,
-  UMenu;
+  UMenu,
+  UStage;
 
 // ------------ Select
 constructor TSelectSlide.Create(PosX, PosY, W, H, SkipX, SBGW, ColR, ColG, ColB, Int, DColR, DColG, DColB, DInt,
@@ -618,11 +622,43 @@ begin
   end;
 end;
 
+// one rounded row: caption on the left, a darker field with the value on the right
+procedure TSelectSlide.DrawPanel;
+var
+  SO: integer;
+  Target, Wave: single;
+begin
+  Target := 0;
+  if SelectBool then
+    Target := 1;
+  Focus := Approach(Focus, Target, 16);
+  StageZ := Texture.Z;
+  StageButton(Texture.X, Texture.Y, TextureSBG.X + TextureSBG.W - Texture.X, Texture.H,
+    StageColor(Texture.ColR * Texture.Int, Texture.ColG * Texture.Int, Texture.ColB * Texture.Int), 1, Focus);
+  StageRect(TextureSBG.X, TextureSBG.Y + 3, TextureSBG.W - StageW(3), TextureSBG.H - 6, 7,
+    StageColor(TextureSBG.ColR * TextureSBG.Int, TextureSBG.ColG * TextureSBG.Int, TextureSBG.ColB * TextureSBG.Int), 0.85);
+  if showArrows then
+  begin
+    Wave := StageW(1.5 * Focus * Sin(StageTime * 5));
+    StageArrow(TextureSBG.X + StageW(15) - Wave, TextureSBG.Y + TextureSBG.H / 2, 6, 0,
+      STAGE_TEXT, Tex_SelectS_ArrowL.Alpha * (0.45 + 0.55 * Focus));
+    StageArrow(TextureSBG.X + TextureSBG.W - StageW(18) + Wave, TextureSBG.Y + TextureSBG.H / 2, 6, 1,
+      STAGE_TEXT, Tex_SelectS_ArrowR.Alpha * (0.45 + 0.55 * Focus));
+  end;
+  StageZ := 0;
+
+  Text.Draw;
+  for SO := Low(TextOpt) to High(TextOpt) do
+    TextOpt[SO].Draw;
+end;
+
 procedure TSelectSlide.Draw;
 var
   SO: integer;
 begin
-  if Visible then
+  if Visible and Texture.Panel then
+    DrawPanel
+  else if Visible then
   begin
     if SelectBool or not Colorized then
     begin
@@ -637,7 +673,16 @@ begin
       Renderer.DrawTexture(DeselectTexture);
     end;
 
-    if SelectBool or not ColorizedSBG then
+    if TextureSBG.Panel then // only the value has a background, e.g. in the editor
+    begin
+      StageZ := TextureSBG.Z;
+      StageRect(TextureSBG.X, TextureSBG.Y, TextureSBG.W, TextureSBG.H, Min(8, TextureSBG.H * 0.3),
+        StageColor(TextureSBG.ColR * TextureSBG.Int, TextureSBG.ColG * TextureSBG.Int, TextureSBG.ColB * TextureSBG.Int), 1);
+      if SelectBool then
+        StageOutline(TextureSBG.X, TextureSBG.Y, TextureSBG.W, TextureSBG.H, Min(8, TextureSBG.H * 0.3), 1.6, STAGE_WHITE, 0.85);
+      StageZ := 0;
+    end
+    else if SelectBool or not ColorizedSBG then
     begin
       Renderer.DrawTexture(TextureSBG);
     end

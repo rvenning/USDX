@@ -518,6 +518,13 @@ var Flags: cardinal;
 var Flags: UInt32;
 {$ENDIF}
 begin
+{$IFDEF DEVDRIVER}
+  if SysUtils.GetEnvironmentVariable('USDX_DEV_SCRIPT') <> '' then
+  begin
+    WriteLn(StdErr, 'MESSAGE BOX: ', msg); // nobody is there to close it
+    Exit;
+  end;
+{$ENDIF}
 {$IF Defined(MSWINDOWS)}
   case msgType of
     mtInfo:  Flags := MB_ICONINFORMATION or MB_OK;

@@ -273,7 +273,8 @@ uses
   UMenuBackgroundColor,
   UMenuBackgroundTexture,
   UMenuBackgroundVideo,
-  UMenuBackgroundFade;
+  UMenuBackgroundFade,
+  UMenuBackgroundStage;
 
 destructor TMenu.Destroy;
 var
@@ -518,6 +519,10 @@ begin
       end;
     end;
 
+    bgtStage: begin
+      Background := TMenuBackgroundStage.Create(ThemedSettings);
+    end;
+
     bgtFade: begin
       try
         Background := TMenuBackgroundFade.Create(ThemedSettings);
@@ -656,6 +661,7 @@ begin
     ThemeStatic.TexX1, ThemeStatic.TexY1, ThemeStatic.TexX2, ThemeStatic.TexY2, ThemeStatic.Alpha,
     Skin.GetTextureFileName(ThemeStatic.Tex),
     ThemeStatic.Typ, $FFFFFF, ThemeStatic.Reflection, ThemeStatic.Reflectionspacing);
+  Statics[Result].Special := Skin.Special(ThemeStatic.Tex);
 end;
 
 function TMenu.AddStaticPosition(static: TThemePosition): integer;
@@ -2118,8 +2124,12 @@ end;
 
 function TOptionsMenu.DrawFG;
 var
-  J: integer;
+  J:    integer;
+  Edge: integer; // room for the outline of the selected widget
 begin
+  Edge := 0;
+  if Theme.StageLook then
+    Edge := 4;
   for J := 0 to High(Statics) do
     Statics[J].Draw;
   for J := 0 to High(Text) do
@@ -2132,9 +2142,9 @@ begin
 
   Renderer.SetScissorRect(
     Round(ScrollArea.X * ((ScreenW/RenderW) / Screens) + ((ScreenAct - 1) * (ScreenW / 2))),
-    Round((RenderH - (ScrollArea.Y + ScrollArea.H))*(ScreenH/RenderH)),
+    Round((RenderH - (ScrollArea.Y + ScrollArea.H + Edge))*(ScreenH/RenderH)),
     Round(ScrollArea.W*ScreenW/RenderW),
-    Round(ScrollArea.H*ScreenH/RenderH)
+    Round((ScrollArea.H + 2 * Edge)*ScreenH/RenderH)
   );
   Renderer.ScissorTest := true;
   for J := 0 to High(Widgets) do

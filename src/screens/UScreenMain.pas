@@ -71,6 +71,7 @@ var
 implementation
 
 uses
+  UScreenMainStage,
   UGraphic,
   UHelp,
   UIni,
@@ -103,6 +104,11 @@ begin
           FadeTo(@ScreenPartyOptions, SoundLib.Start);
           Exit;
         end;
+      end;
+
+      SDLK_H: begin
+        ScreenCareer.Open;
+        Exit;
       end;
 
       SDLK_J: begin
@@ -250,16 +256,35 @@ begin
         begin
           Result := false;
         end;
+
+        if Interaction = MAIN_CAREER then
+          ScreenCareer.Open;
       end;
       {**
        * Up and Down could be done at the same time,
        * but I don't want to declare variables inside
        * functions like this one, called so many times
        *}
-      SDLK_DOWN: InteractInc;
-      SDLK_UP: InteractDec;
-      SDLK_RIGHT: InteractNext;
-      SDLK_LEFT: InteractPrev;
+      SDLK_DOWN:
+        if Theme.StageLook then
+          Interaction := MainStageMove(Interaction, 0, 1)
+        else
+          InteractInc;
+      SDLK_UP:
+        if Theme.StageLook then
+          Interaction := MainStageMove(Interaction, 0, -1)
+        else
+          InteractDec;
+      SDLK_RIGHT:
+        if Theme.StageLook then
+          Interaction := MainStageMove(Interaction, 1, 0)
+        else
+          InteractNext;
+      SDLK_LEFT:
+        if Theme.StageLook then
+          Interaction := MainStageMove(Interaction, -1, 0)
+        else
+          InteractPrev;
     end;
   end
   else // Key Up
@@ -277,8 +302,26 @@ begin
 end;
 
 constructor TScreenMain.Create;
+var
+  I: integer;
+  Tile: TMainTile;
 begin
   inherited Create;
+
+  if Theme.StageLook then
+  begin
+    // all entries are visible at once, see UScreenMainStage
+    SetLength(Theme.Main.ButtonCollection, 0);
+    Theme.Main.ButtonSolo.Parent    := 0;
+    Theme.Main.ButtonMulti.Parent   := 0;
+    Theme.Main.ButtonJukebox.Parent := 0;
+    Theme.Main.ButtonStat.Parent    := 0;
+    Theme.Main.ButtonEditor.Parent  := 0;
+    Theme.Main.ButtonOptions.Parent := 0;
+    Theme.Main.ButtonAbout.Parent   := 0;
+    Theme.Main.ButtonExit.Parent    := 0;
+  end;
+
 {**
  * Attention ^^:
  * New Creation Order needed because of LoadFromTheme
@@ -300,6 +343,21 @@ begin
   AddButton(Theme.Main.ButtonOptions);
   AddButton(Theme.Main.ButtonAbout);
   AddButton(Theme.Main.ButtonExit);
+
+  if Theme.StageLook then
+    AddButton(Theme.Main.ButtonAbout); // the career
+
+  if Theme.StageLook then
+    for I := 0 to MAIN_TILES - 1 do
+    begin
+      Tile := MainStageTile(I);
+      Button[I].SelectH := Tile.H;
+      Button[I].SelectW := Tile.W;
+      Button[I].X := Tile.X;
+      Button[I].Y := Tile.Y;
+      Button[I].W := Tile.W;
+      Button[I].H := Tile.H;
+    end;
 
   Interaction := 0;
 
@@ -326,7 +384,16 @@ end;
 
 function TScreenMain.Draw: boolean;
 begin
-  Result := inherited Draw;
+  if Theme.StageLook then
+  begin
+    Result := DrawBG;
+    if Interaction = MAIN_CAREER then
+      MainStageDraw(Interaction, Language.Translate('CAREER_MENU'))
+    else
+      MainStageDraw(Interaction, Theme.Main.DescriptionLong[Interaction]);
+  end
+  else
+    Result := inherited Draw;
 
   if not ScreenPopupError.Visible then
   begin
@@ -347,6 +414,8 @@ end;
 procedure TScreenMain.SetInteraction(Num: integer);
 begin
   inherited SetInteraction(Num);
+  if Interaction > High(Theme.Main.Description) then
+    Exit;
   Text[TextDescription].Text     := Theme.Main.Description[Interaction];
   Text[TextDescriptionLong].Text := Theme.Main.DescriptionLong[Interaction];
 end;

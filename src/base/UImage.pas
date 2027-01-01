@@ -66,6 +66,9 @@ function WriteJPGImage(const FileName: IPath; Surface: PSDL_Surface; Quality: in
 
 function LoadImage(const Filename: IPath): PSDL_Surface;
 
+// JPEG file of a picture with 4 bytes (R, G, B, unused) per pixel. Empty: not possible
+function JPGOfPixels(Pixels: PByte; Width, Height, Quality: integer): RawByteString;
+
 (*******************************************************
  * Image manipulation
  *******************************************************)
@@ -500,6 +503,62 @@ end;
 (*******************************************************
  * Image loading
  *******************************************************)
+
+function JPGOfPixels(Pixels: PByte; Width, Height, Quality: integer): RawByteString;
+{$IF Defined(HaveJPG) and Defined(FPC)}
+var
+  Info:   jpeg_compress_struct;
+  Error:  jpeg_error_mgr;
+  Stream: TMemoryStream;
+  Row:    array of byte;
+  RowPtr: array[0..0] of JSAMPROW;
+  X:      integer;
+begin
+  Result := '';
+  FillChar(Info, SizeOf(Info), 0);
+  Stream := TMemoryStream.Create;
+  try
+    Info.err := jpeg_std_error(Error);
+    jpeg_create_compress(@Info);
+    try
+      jpeg_stdio_dest(@Info, @Stream);
+      Info.image_width := Width;
+      Info.image_height := Height;
+      Info.in_color_space := JCS_RGB;
+      Info.input_components := 3;
+      Info.data_precision := 8;
+      jpeg_set_defaults(@Info);
+      jpeg_set_quality(@Info, Quality, true);
+      jpeg_start_compress(@Info, true);
+      SetLength(Row, Width * 3);
+      RowPtr[0] := JSAMPROW(@Row[0]);
+      while Info.next_scanline < Info.image_height do
+      begin
+        for X := 0 to Width - 1 do
+        begin
+          Row[X * 3] := Pixels[0];
+          Row[X * 3 + 1] := Pixels[1];
+          Row[X * 3 + 2] := Pixels[2];
+          Inc(Pixels, 4);
+        end;
+        jpeg_write_scanlines(@Info, JSAMPARRAY(@RowPtr), 1);
+      end;
+      jpeg_finish_compress(@Info);
+    finally
+      jpeg_destroy_compress(@Info);
+    end;
+    SetLength(Result, Stream.Size);
+    if Stream.Size > 0 then
+      Move(Stream.Memory^, Result[1], Stream.Size);
+  finally
+    Stream.Free;
+  end;
+end;
+{$ELSE}
+begin
+  Result := '';
+end;
+{$IFEND}
 
 (*
  * Loads an image from the given file

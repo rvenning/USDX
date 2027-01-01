@@ -5,8 +5,14 @@ on:
     branches:
       - master
   pull_request:
+# a newer push to a pull request replaces the run of the older one
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 jobs:
   build_windows:
+    # built locally in this fork with tools/dev/build-win-like-github.sh, remove this line to build it here again
+    if: false
     name: Build for Windows
     runs-on: windows-2022
     env:
@@ -106,10 +112,6 @@ jobs:
             cpu_name: Apple Silicon
             fpc_arch: aarch64
             cpu_filename: ARM
-          - arch: x86_64
-            cpu_name: Intel
-            fpc_arch: x86_64
-            cpu_filename: x86
     env:
       DEPLOYMENT_TARGET_ARM64: "11.0"
       DEPLOYMENT_TARGET_X86_64: 10.15
@@ -127,9 +129,9 @@ jobs:
           else
             echo "DEPLOYMENT_TARGET=${{ env.DEPLOYMENT_TARGET_X86_64 }}" >> $GITHUB_ENV
           fi
-      - name: Cache Dependencies
+      - name: Restore Dependencies
         id: cache-dependencies
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: dists/macos/prefix/${{ matrix.arch }}
           key: mac-deps-${{ matrix.arch }}-${{ env.DEPLOYMENT_TARGET }}-${{ hashFiles('dists/macos/tasks.sh') }}
@@ -139,6 +141,13 @@ jobs:
           brew install meson nasm
           make -C dists/macos ARCH=${{ matrix.arch }} MACOSX_DEPLOYMENT_TARGET=${{ env.DEPLOYMENT_TARGET }}
           brew uninstall meson nasm
+      # saved right away, so that a later error does not throw the built libraries away
+      - name: Save Dependencies
+        if: steps.cache-dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: dists/macos/prefix/${{ matrix.arch }}
+          key: ${{ steps.cache-dependencies.outputs.cache-primary-key }}
       - name: Restore FPC
         id: restore-fpc
         uses: actions/cache/restore@v6
@@ -149,7 +158,8 @@ jobs:
         if: steps.restore-fpc.outputs.cache-hit != 'true'
         run: |
           brew install fpc
-          INSTALL_PREFIX=$GITHUB_WORKSPACE/fpc dists/macos/make_fpc.sh
+          # only Apple Silicon is built in this fork, remove SKIP_X86_64 to build for Intel again
+          SKIP_X86_64=1 INSTALL_PREFIX=$GITHUB_WORKSPACE/fpc dists/macos/make_fpc.sh
           brew uninstall fpc
       - name: Cache FPC
         if: steps.restore-fpc.outputs.cache-hit != 'true' && matrix.arch == 'arm64'
@@ -184,6 +194,8 @@ jobs:
           if-no-files-found: error
 
   build_linux:
+    # switched off in this fork to save build time, remove this line to build for Linux again
+    if: false
     name: Build for Linux (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     strategy:

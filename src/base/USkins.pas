@@ -41,6 +41,8 @@ type
   TSkinTexture = record
     Name:     string;
     FileName: IPath;
+    Panel:    boolean;
+    Special:  string; // "frame" or "key ...", see TSkin.Special
   end;
 
   TSkinEntry = record
@@ -64,6 +66,11 @@ type
     procedure LoadHeader(FileName: IPath);
     procedure LoadSkin(Name, Theme: string);
     function GetTextureFileName(TextureName: string): IPath;
+    // a skin can declare textures as "panel": widgets are drawn as rounded panels instead of an image
+    function IsPanel(TextureName: string): boolean;
+    // other things that are drawn instead of an image: "frame" is an outline in the color of the static,
+    // "key Esc B" a key cap, or the button B of a controller. Empty for normal textures
+    function Special(TextureName: string): string;
     function GetSkinNumber(Name, Theme: string): integer;
     function GetDefaultColor(SkinNo: integer): integer;
 
@@ -152,30 +159,83 @@ begin
   SkinIni.Free;
 end;
 
+{ A skin can be based on the one of another theme (BaseSkin=OtherTheme/Name.ini).
+  It lists the textures that differ. "none" removes a texture of the base skin. }
 procedure TSkin.LoadSkin(Name, Theme: string);
 var
-  SkinIni: TMemIniFile;
-  SL:      TStringList;
-  T:       integer;
-  S:       integer;
+  S: integer;
+
+  procedure LoadTextures(const Dir, FileName: IPath; Depth: integer);
+  var
+    SkinIni: TMemIniFile;
+    SL:      TStringList;
+    T, I:    integer;
+    Base:    IPath;
+    Value:   string;
+  begin
+    SkinIni := TMemIniFile.Create(Dir.Append(FileName).ToNative);
+    SL := TStringList.Create;
+    try
+      Value := SkinIni.ReadString('Skin', 'BaseSkin', '');
+      if (Value <> '') and (Depth < 3) then
+      begin
+        Base := Dir.GetParent().Append(Path(Value));
+        LoadTextures(Base.GetPath, Base.GetName, Depth + 1);
+      end;
+
+      SkinIni.ReadSection('Textures', SL);
+      for T := 0 to SL.Count-1 do
+      begin
+        Value := SkinIni.ReadString('Textures', SL.Strings[T], '');
+        I := High(SkinTexture);
+        while (I >= 0) and (SkinTexture[I].Name <> SL.Strings[T]) do
+          Dec(I);
+        if (I < 0) then
+        begin
+          I := Length(SkinTexture);
+          SetLength(SkinTexture, I + 1);
+        end;
+        SkinTexture[I].Name := SL.Strings[T];
+        SkinTexture[I].Panel := SameText(Value, 'panel');
+        SkinTexture[I].Special := '';
+        if SameText(Value, 'frame') or (LowerCase(Copy(Value, 1, 4)) = 'key ') then
+          SkinTexture[I].Special := Value;
+        if (Value = '') or SkinTexture[I].Panel or SameText(Value, 'none') or (SkinTexture[I].Special <> '') then
+          SkinTexture[I].FileName := PATH_NONE
+        else
+          SkinTexture[I].FileName := Dir.Append(Path(Value));
+      end;
+    finally
+      SL.Free;
+      SkinIni.Free;
+    end;
+  end;
+
 begin
   S        := GetSkinNumber(Name, Theme);
   SkinPath := Skin[S].Path;
+  SetLength(SkinTexture, 0);
+  LoadTextures(SkinPath, Skin[S].FileName, 0);
+end;
 
-  SkinIni  := TMemIniFile.Create(SkinPath.Append(Skin[S].FileName).ToNative);
+function TSkin.IsPanel(TextureName: string): boolean;
+var
+  T: integer;
+begin
+  Result := false;
+  for T := 0 to High(SkinTexture) do
+    if (SkinTexture[T].Name = TextureName) then
+      Result := SkinTexture[T].Panel;
+end;
 
-  SL := TStringList.Create;
-  SkinIni.ReadSection('Textures', SL);
-
-  SetLength(SkinTexture, SL.Count);
-  for T := 0 to SL.Count-1 do
-  begin
-    SkinTexture[T].Name     := SL.Strings[T];
-    SkinTexture[T].FileName := Path(SkinIni.ReadString('Textures', SL.Strings[T], ''));
-  end;
-
-  SL.Free;
-  SkinIni.Free;
+function TSkin.Special(TextureName: string): string;
+var
+  T: integer;
+begin
+  Result := '';
+  for T := 0 to High(SkinTexture) do
+    if (SkinTexture[T].Name = TextureName) then
+      Result := SkinTexture[T].Special;
 end;
 
 function TSkin.GetTextureFileName(TextureName: string): IPath;
@@ -189,7 +249,7 @@ begin
     if (SkinTexture[T].Name = TextureName) and
        (SkinTexture[T].FileName.IsSet) then
     begin
-      Result := SkinPath.Append(SkinTexture[T].FileName);
+      Result := SkinTexture[T].FileName;
     end;
   end;
 

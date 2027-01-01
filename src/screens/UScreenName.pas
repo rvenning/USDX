@@ -47,7 +47,8 @@ uses
   UThemes,
   SysUtils,
   sdl2,
-  md5;
+  md5,
+  URenderer;
 
 type
   TScreenName = class(TMenu)
@@ -112,6 +113,7 @@ type
       procedure GenerateAvatars();
       procedure SetPlayerAvatar(Player: integer);
       procedure LoadPlayersFromIni(LoadAvatars: boolean = true);
+      function AvatarTexture(const MD5: UTF8String): TTexture; // nil: no avatar
   end;
 
 var
@@ -132,11 +134,13 @@ uses
   UMain,
   UMenuButton,
   UPath,
-  URenderer,
+  USingers,
   USkins,
   USongs,
+  UStage,
   UTime,
   UUnicodeUtils,
+  UMenuSelectSlide,
   Math;
 
 function TScreenName.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
@@ -379,6 +383,7 @@ begin
           Ini.SavePlayerColors;
           Ini.SavePlayerAvatars;
           Ini.SavePlayerLevels;
+          SingersFromPlayers;
 
           LoadPlayersColors;
           Theme.ThemeScoreLoad;
@@ -843,6 +848,18 @@ begin
 end;
 
 // sets up Player and the avatar textures from the player settings in Ini
+function TScreenName.AvatarTexture(const MD5: UTF8String): TTexture;
+var
+  Index: integer;
+begin
+  Result := nil;
+  if MD5 = '' then
+    Exit;
+  Index := GetArrayIndex(AvatarsMD5, MD5);
+  if (Index > 0) and (Index <= High(PlayerAvatarButton)) then
+    Result := Button[PlayerAvatarButton[Index]].Texture;
+end;
+
 procedure TScreenName.LoadPlayersFromIni(LoadAvatars: boolean);
 var
   I:           integer;
@@ -985,7 +1002,7 @@ begin
         Button[B].Y := (Theme.Name.PlayerAvatar.Y  + (Theme.Name.PlayerAvatar.H - Abs(Theme.Name.PlayerAvatar.H * cos(Angle))) * 0.5);
         Button[B].Z := 0.95 - Abs(Pos) * 0.01;
 
-        Button[B].Reflection := true;
+        Button[B].Reflection := not Theme.StageLook; // would run into the name and the color below
         Button[B].Reflectionspacing := 2;
 
         if (B <> PlayerAvatarButton[PlayerAvatars[PlayerIndex]]) then
@@ -1070,11 +1087,30 @@ begin
 
 end;
 
+// the field of the slide has the color of the player, some are too light for white text
+procedure SetReadableText(Slide: TSelectSlide);
+var
+  Col: TRGB;
+  I: integer;
+begin
+  if Slide.Selected then
+    Col := StageTextOn(StageColor(Slide.SBGColR, Slide.SBGColG, Slide.SBGColB))
+  else
+    Col := StageTextOn(StageColor(Slide.SBGDColR, Slide.SBGDColG, Slide.SBGDColB));
+  for I := 0 to High(Slide.TextOpt) do
+  begin
+    Slide.TextOpt[I].ColR := Col.R;
+    Slide.TextOpt[I].ColG := Col.G;
+    Slide.TextOpt[I].ColB := Col.B;
+  end;
+end;
+
 function TScreenName.Draw: boolean;
 var
   dx: real;
   dt: real;
   I: integer;
+  TextCol: TRGB;
 begin
   //inherited Draw;
   //heres a little Hack, that causes the Statics
@@ -1109,6 +1145,22 @@ begin
 
   // set current name = name in list
   Text[PlayerCurrentText[PlayerIndex]].Text := Button[PlayerName].Text[0].Text;
+
+  if Theme.StageLook then
+  begin
+    SetReadableText(SelectsS[PlayerColor]);
+    SetReadableText(SelectsS[PlayerSelectLevel]);
+    with Button[PlayerName] do
+    begin
+      if Selected then
+        TextCol := StageTextOn(StageColor(SelectColR, SelectColG, SelectColB))
+      else
+        TextCol := StageTextOn(StageColor(DeselectColR, DeselectColG, DeselectColB));
+      Text[0].ColR := TextCol.R;
+      Text[0].ColG := TextCol.G;
+      Text[0].ColB := TextCol.B;
+    end;
+  end;
 
   //Instead of Draw FG Procedure:
   //We draw Buttons for our own

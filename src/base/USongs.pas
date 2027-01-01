@@ -60,6 +60,7 @@ uses
   UPath,
   UPlaylist,
   USong,
+  USongTraits,
   UIni,
   UCatCovers;
 
@@ -112,7 +113,20 @@ type
 
     procedure ReloadSongList;   // reload all songs (main thread only)
   procedure FindFilesByExtension(const Dir: IPath; const Ext: IPath; Recursive: Boolean; var Files: TPathDynArray);
-    procedure Sort(Order: TSortingType);
+    procedure Sort(Order: TSortingType; Reversed: boolean = false);
+  end;
+
+  // what is shown besides the search, an empty set shows everything
+  TSongChoice = record
+    Families: TGenreFamilies;
+    Decades:  set of 0..31;        // see DecadeIndex
+    Stars:    set of 0..MAX_STARS; // 0: not rated
+    Artists:  array of UTF8String; // without guests
+    procedure Clear;
+    function  Active: boolean;
+    function  HasArtist(const Artist: UTF8String): boolean;
+    procedure ToggleArtist(const Artist: UTF8String);
+    function  Accepts(Song: TSong): boolean;
   end;
 
   TCatSongs = class
@@ -124,6 +138,10 @@ type
     CatCount:   integer; // Number of Categorys
     LastVisChecked: integer; // The real index of the last song that had its VisibilityIndex updated
     LastVisIndex:   integer; // The VisibilityIndex of the last song that had this value updated
+
+    Choice:     TSongChoice;
+    SearchText: UTF8String;  // the search that is shown, if CatNumShow = -2
+    SearchType: TSongFilter;
 
     procedure SortSongs();
     procedure Refresh;                                      // refreshes arrays by recreating them from Songs array
@@ -145,11 +163,13 @@ var
 implementation
 
 uses
+  Math,
   StrUtils,
   SDL2,
   UCommandLine,
   UFiles,
   UGraphic,
+  ULanguage,
   UMain,
   UPathUtils,
   UNote,
@@ -514,56 +534,64 @@ end;
  * Comparison functions for sorting
  *)
 
+var
+  SortSign: integer = 1; // -1: reversed
+
 function CompareByEdition(Song1, Song2: Pointer): integer;
 begin
-  Result := UTF8CompareText(TSong(Song1).Edition, TSong(Song2).Edition);
+  Result := SortSign * UTF8CompareText(TSong(Song1).Edition, TSong(Song2).Edition);
 end;
 
 function CompareByGenre(Song1, Song2: Pointer): integer;
 begin
-  Result := UTF8CompareText(TSong(Song1).Genre, TSong(Song2).Genre);
+  // songs without a genre are always the last ones
+  Result := Ord(TSong(Song1).GenreFamily = gfNone) - Ord(TSong(Song2).GenreFamily = gfNone);
+  if Result = 0 then
+    Result := SortSign * (Ord(TSong(Song1).GenreFamily) - Ord(TSong(Song2).GenreFamily));
 end;
 
 function CompareByTitle(Song1, Song2: Pointer): integer;
 begin
-  Result := UTF8CompareText(TSong(Song1).Title, TSong(Song2).Title);
+  Result := SortSign * UTF8CompareText(TSong(Song1).Title, TSong(Song2).Title);
 end;
 
 function CompareByArtist(Song1, Song2: Pointer): integer;
 begin
-  Result := UTF8CompareText(TSong(Song1).Artist, TSong(Song2).Artist);
+  Result := SortSign * UTF8CompareText(TSong(Song1).Artist, TSong(Song2).Artist);
 end;
 
 function CompareByFolder(Song1, Song2: Pointer): integer;
 begin
-  Result := UTF8CompareText(TSong(Song1).Folder, TSong(Song2).Folder);
+  Result := SortSign * UTF8CompareText(TSong(Song1).Folder, TSong(Song2).Folder);
 end;
 
 function CompareByLanguage(Song1, Song2: Pointer): integer;
 begin
-  Result := UTF8CompareText(TSong(Song1).Language, TSong(Song2).Language);
+  Result := SortSign * UTF8CompareText(TSong(Song1).Language, TSong(Song2).Language);
 end;
 
 function CompareByYear(Song1, Song2: Pointer): integer;
 begin
-  if (TSong(Song1).Year > TSong(Song2).Year) then
-    Result := 1
-  else
-    Result := 0;
+  // unknown years are always the last ones
+  Result := Ord(TSong(Song1).Year = 0) - Ord(TSong(Song2).Year = 0);
+  if Result = 0 then
+    Result := SortSign * Sign(TSong(Song1).Year - TSong(Song2).Year);
 end;
 
-function CompareByYearReversed(Song1, Song2: Pointer): integer;
+function CompareByDifficulty(Song1, Song2: Pointer): integer;
 begin
-  if (TSong(Song1).Year < TSong(Song2).Year) then
-    Result := 1
-  else
-    Result := 0;
+  Result := Ord(TSong(Song1).Difficulty = 0) - Ord(TSong(Song2).Difficulty = 0);
+  if Result = 0 then
+    Result := SortSign * Sign(TSong(Song1).Difficulty - TSong(Song2).Difficulty);
 end;
 
-procedure TSongs.Sort(Order: TSortingType);
+procedure TSongs.Sort(Order: TSortingType; Reversed: boolean);
 var
   CompareFunc: TListSortCompare;
 begin
+  SortSign := 1;
+  if Reversed <> (Order = sYearReversed) then
+    SortSign := -1;
   // FIXME: what is the difference between artist and artist2, etc.?
   case Order of
     sEdition: // by edition
@@ -583,7 +611,9 @@ begin
     sYear: // by Year
       CompareFunc := CompareByYear;
     sYearReversed: //by year reversed
-      CompareFunc := CompareByYearReversed;
+      CompareFunc := CompareByYear;
+    sDifficulty: // by difficulty
+      CompareFunc := CompareByDifficulty;
     sDecade: // by Decade
       CompareFunc := CompareByYear;
     else
@@ -604,48 +634,54 @@ begin
     sEdition: begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
-        Songs.Sort(sEdition);
+        Songs.Sort(sEdition, Ini.SortReversed);
       end;
     sGenre: begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
-        Songs.Sort(sGenre);
+        Songs.Sort(sGenre, Ini.SortReversed);
       end;
     sLanguage: begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
-        Songs.Sort(sLanguage);
+        Songs.Sort(sLanguage, Ini.SortReversed);
       end;
     sFolder: begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
-        Songs.Sort(sFolder);
+        Songs.Sort(sFolder, Ini.SortReversed);
       end;
     sTitle: begin
-        Songs.Sort(sTitle);
+        Songs.Sort(sArtist);
+        Songs.Sort(sTitle, Ini.SortReversed);
       end;
     sArtist: begin
         Songs.Sort(sTitle);
-        Songs.Sort(sArtist);
+        Songs.Sort(sArtist, Ini.SortReversed);
       end;
     sArtist2: begin
         Songs.Sort(sTitle);
-        Songs.Sort(sArtist2);
+        Songs.Sort(sArtist2, Ini.SortReversed);
       end;
     sYear: begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
-        Songs.Sort(sYear);
+        Songs.Sort(sYear, Ini.SortReversed);
       end;
     sYearReversed: begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
-        Songs.Sort(sYearReversed);
+        Songs.Sort(sYearReversed, Ini.SortReversed);
     end;
     sDecade: begin
         Songs.Sort(sTitle);
         Songs.Sort(sArtist);
-        Songs.Sort(sYear);
+        Songs.Sort(sYear, Ini.SortReversed);
+      end;
+    sDifficulty: begin
+        Songs.Sort(sTitle);
+        Songs.Sort(sArtist);
+        Songs.Sort(sDifficulty, Ini.SortReversed);
       end;
   end; // case
 end;
@@ -733,9 +769,10 @@ begin
         end;
 
         sGenre: begin
-          if (CompareText(CurCategory, CurSong.Genre) <> 0) then
+          tmpCategory := Language.Translate('SONG_GENRE_' + GENRE_KEYS[CurSong.GenreFamily]);
+          if (CompareText(CurCategory, tmpCategory) <> 0) then
           begin
-            CurCategory := CurSong.Genre;
+            CurCategory := tmpCategory;
             // add Genre Button
             AddCategoryButton(CurCategory);
           end;
@@ -867,6 +904,18 @@ begin
              // add Category Button
              AddCategoryButton(CurCategory);
            end;
+        end;
+
+        sDifficulty: begin
+          if CurSong.Difficulty = 0 then
+            tmpCategory := 'Unknown'
+          else
+            tmpCategory := IntToStr(DifficultyStars(CurSong.Difficulty)) + ' / ' + IntToStr(MAX_STARS);
+          if (tmpCategory <> CurCategory) then
+          begin
+            CurCategory := tmpCategory;
+            AddCategoryButton(CurCategory);
+          end;
         end;
       end; // case (Ini.Sorting)
     end; // if (Ini.Tabs = 1)
@@ -1022,6 +1071,53 @@ begin
   Result := Song[Index].VisibleIndex;
 end;
 
+procedure TSongChoice.Clear;
+begin
+  Families := [];
+  Decades := [];
+  Stars := [];
+  SetLength(Artists, 0);
+end;
+
+function TSongChoice.Active: boolean;
+begin
+  Result := (Families <> []) or (Decades <> []) or (Stars <> []) or (Length(Artists) > 0);
+end;
+
+function TSongChoice.HasArtist(const Artist: UTF8String): boolean;
+var
+  I: integer;
+begin
+  for I := 0 to High(Artists) do
+    if UTF8CompareText(Artists[I], Artist) = 0 then
+      Exit(true);
+  Result := false;
+end;
+
+procedure TSongChoice.ToggleArtist(const Artist: UTF8String);
+var
+  I, J: integer;
+begin
+  for I := 0 to High(Artists) do
+    if UTF8CompareText(Artists[I], Artist) = 0 then
+    begin
+      for J := I to High(Artists) - 1 do
+        Artists[J] := Artists[J + 1];
+      SetLength(Artists, Length(Artists) - 1);
+      Exit;
+    end;
+  SetLength(Artists, Length(Artists) + 1);
+  Artists[High(Artists)] := Artist;
+end;
+
+function TSongChoice.Accepts(Song: TSong): boolean;
+begin
+  Result := ((Families = []) or (Families * Song.GenreFamilies <> [])) and
+      ((Decades = []) or (DecadeIndex(Song.Year) in Decades)) and
+      ((Stars = []) or (DifficultyStars(Song.Difficulty) in Stars)) and
+      ((Length(Artists) = 0) or HasArtist(MainArtist(Song.Artist)));
+end;
+
 function TCatSongs.SetFilter(FilterStr: UTF8String; Filter: TSongFilter): cardinal;
 var
   I, J:      integer;
@@ -1034,9 +1130,11 @@ begin
         PlayListMan.RestoreSongOrder;
     end;
 
+  SearchText := FilterStr;
+  SearchType := Filter;
   FilterStr := Trim(LowerCase(TransliterateToASCII(FilterStr)));
 
-  if (FilterStr <> '') then
+  if (FilterStr <> '') or Choice.Active then
   begin
     Result := 0;
 
@@ -1056,6 +1154,8 @@ begin
 
     // Copy last word
     WordArray[High(WordArray)] := FilterStr;
+    if FilterStr = '' then
+      SetLength(WordArray, 0);
 
     for I := 0 to High(Song) do
     begin
@@ -1081,7 +1181,7 @@ begin
           fltTags:
             TmpString := Song[i].TagsASCII;
         end;
-        Song[i].Visible := true;
+        Song[i].Visible := Choice.Accepts(Song[i]);
         // Look for every searched word
         for J := 0 to High(WordArray) do
         begin

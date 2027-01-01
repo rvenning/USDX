@@ -46,6 +46,8 @@ procedure SingDrawOscilloscopes;
 procedure SingDrawOscilloscope(Position: TThemePosition; NrSound: integer);
 procedure SingDrawNoteLines(Left, Top, Right: real; LineSpacing: integer = 15; LineThickness: single = 1);
 procedure SingDrawNoteLinesForPlayer(Left, Top, Right: real; PlayerIndex, LineSpacing: integer);
+// panels behind the notes of the pitch view, before anything else is drawn
+procedure SingDrawStaves;
 procedure SingDrawLyricHelper(CP: integer; Left, LyricsMid: real);
 procedure SingDrawLine(Left, Top, Right: real; PlayerIndex: integer; LineSpacing: integer = 15);
 procedure SingDrawPlayerLine(Left, Top, W: real; PlayerIndex: integer; LineSpacing: integer = 15);
@@ -91,9 +93,12 @@ var
 
   Mutex:        PSDL_Mutex;
 
+  OnlyStaves:   boolean = false; // see SingDrawStaves
+
 implementation
 
 uses
+  UCareerStage,
   SysUtils,
   Math,
   UText,
@@ -107,6 +112,8 @@ uses
   URenderer,
   UScreenSingController,
   UScreenJukebox,
+  USingPitchView,
+  UStage,
   USong,
   UWebcam;
 
@@ -380,6 +387,9 @@ end;
 
 procedure SingDrawOscilloscopes;
 begin;
+  // there is the audience
+  if CareerLive then
+    Exit;
   if PlayersPlay = 1 then
     SingDrawOscilloscope(Theme.Sing.Solo1PP1.Oscilloscope, 0);
 
@@ -544,7 +554,12 @@ end;
 procedure SingDrawNoteLinesForPlayer(Left, Top, Right: real; PlayerIndex, LineSpacing: integer);
 begin
   if (ScreenSing.Settings.InputVisible) and (Ini.NoteLines = 1) and (ScreenSing.settings.NotesVisible[PlayerIndex]) then
-    SingDrawNoteLines(Left, Top, Right, LineSpacing);
+  begin
+    if PitchViewActive and OnlyStaves then
+      PitchViewDrawStaff(Left, Top, Right, LineSpacing)
+    else if not PitchViewActive then
+      SingDrawNoteLines(Left, Top, Right, LineSpacing);
+  end;
 end;
 
 // draw blank Notebars
@@ -558,6 +573,14 @@ var
   ColorR, ColorG, ColorB, A: single;
   GoldenStarPos: real;
 begin
+  if PitchViewActive then
+  begin
+    // draws the notes, the sung parts and the voice
+    if not OnlyStaves then
+      PitchViewDraw(Left, Top, Right, PlayerIndex, LineSpacing);
+    Exit;
+  end;
+
   Track := GetPlayerTrackIndex(PlayerIndex);
   if (ScreenSing.settings.NotesVisible[PlayerIndex]) then
   begin
@@ -718,7 +741,7 @@ var
   NotesH2:    real;
   Track: integer;
 begin
-  if (ScreenSing.Settings.InputVisible) then
+  if (ScreenSing.Settings.InputVisible) and not PitchViewActive then
   begin
     //Log.LogStatus('Player notes', 'SingDraw');
 
@@ -868,7 +891,7 @@ var
   Texture:        TTexture;
   Track:          integer;
 begin
-  if (ScreenSing.settings.NotesVisible[PlayerIndex]) then
+  if (ScreenSing.settings.NotesVisible[PlayerIndex]) and not PitchViewActive then
   begin
     A := sqrt((1 + sin(AudioPlayback.Position * 3)))/2 + 0.05;
     Track := GetPlayerTrackIndex(PlayerIndex);
@@ -1095,7 +1118,16 @@ begin
         ColB := Col.B;
         Alpha := BarAlpha;
       end;
-      Renderer.DrawTexture(Tex_Lyric_Help_Bar);
+      if Theme.StageLook then
+        with Tex_Lyric_Help_Bar do
+        begin
+          // runs towards the first word
+          StageGradientH(X, Y + H / 2 - 3, W, 6, 3, StageColor(ColR, ColG, ColB), StageColor(ColR, ColG, ColB), 0, Alpha);
+          StageGlow(X + W, Y + H / 2, 13, StageColor(ColR, ColG, ColB), 0.8 * Alpha);
+          StageDisc(X + W, Y + H / 2, 6, STAGE_WHITE, Alpha);
+        end
+      else
+        Renderer.DrawTexture(Tex_Lyric_Help_Bar);
     end;
   end;
 end;
@@ -1199,8 +1231,27 @@ begin
         ColB := ScreenJukebox.LyricHelper.B;
         Alpha := BarAlpha;
       end;
-      Renderer.DrawTexture(Tex_Lyric_Help_Bar);
+      if Theme.StageLook then
+        with Tex_Lyric_Help_Bar do
+        begin
+          // runs towards the first word
+          StageGradientH(X, Y + H / 2 - 3, W, 6, 3, StageColor(ColR, ColG, ColB), StageColor(ColR, ColG, ColB), 0, Alpha);
+          StageGlow(X + W, Y + H / 2, 13, StageColor(ColR, ColG, ColB), 0.8 * Alpha);
+          StageDisc(X + W, Y + H / 2, 6, STAGE_WHITE, Alpha);
+        end
+      else
+        Renderer.DrawTexture(Tex_Lyric_Help_Bar);
     end;
+  end;
+end;
+
+procedure SingDrawStaves;
+begin
+  OnlyStaves := true;
+  try
+    SingDraw;
+  finally
+    OnlyStaves := false;
   end;
 end;
 
@@ -1249,7 +1300,7 @@ begin
     LyricEngine := ScreenSing.Lyrics;
 
   // draw lyrics
-  if (ScreenSing.Settings.LyricsVisible) then
+  if (ScreenSing.Settings.LyricsVisible) and not OnlyStaves then
   begin
     if (CurrentSong.isDuet) and (PlayersPlay <> 1) then
     begin
@@ -1267,7 +1318,7 @@ begin
   end;
 
   // oscilloscope
-  if (ScreenSing.Settings.OscilloscopeVisible) then
+  if (ScreenSing.Settings.OscilloscopeVisible) and not OnlyStaves then
   begin
     SingDrawOscilloscopes;
   end;

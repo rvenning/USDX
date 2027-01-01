@@ -53,6 +53,11 @@ uses
   UThemes,
   UTime,
   UUnicodeStringHelper,
+  UScreenSongGrid,
+  UScreenSongFilter,
+  UScreenSongBoard,
+  UScreenSongQueue,
+  UScreenSongSingers,
   sdl2,
   SysUtils;
 
@@ -67,6 +72,11 @@ type
   TScreenSong = class(TMenu)
     private
       Equalizer: Tms_Equalizer;
+      Grid: TSongGrid;
+      Singers: TSongSingers;
+      Filter:  TSongFilterPanel;
+      Queue:   TSongQueuePanel;
+      Board:   TSongBoardPanel;
 
       PreviewOpened: Integer; // interaction of the Song that is loaded for preview music
                               // -1 if nothing is opened
@@ -96,6 +106,7 @@ type
       procedure StartVideoPreview();
       function GetSongButtonMouseOverArea(ButtonIndex: integer): TMouseOverRect;
     public
+      SelectFirst: boolean; // after the songs were loaded again, do not go back to the selected one
       TextArtist:   integer;
       TextTitle:    integer;
       TextNumber:   integer;
@@ -239,12 +250,14 @@ type
       NextRandomSearchIdx: cardinal;
 
       constructor Create; override;
+      destructor Destroy; override;
       procedure SetScroll;
       procedure SetScrollRefresh;
 
       procedure SetRouletteScroll;
       procedure SetChessboardScroll;
       procedure SetListScroll;
+      procedure SetGridScroll;
 
       procedure SetRouletteScrollRefresh;
       procedure SetChessboardScrollRefresh;
@@ -256,6 +269,7 @@ type
       function ParseMouseRoulette(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
       function ParseMouseList(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
       function ParseMouseChessboard(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
+      function ParseMouseGrid(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
 
       function Draw: boolean; override;
       function FinishedMusic: boolean;
@@ -296,6 +310,15 @@ type
 
       //procedures for Menu
       procedure StartSong;
+      function CanChangeSingers: boolean;
+      function CanFilter: boolean;
+      function CanQueue: boolean;
+      function CanShowBoard: boolean;
+      // shows the songs of CatSongs.Choice and the search, sorted again if wanted
+      procedure ApplySongChoice(Resort: boolean);
+      procedure OpenSearch;
+      function SelectedIsDuet: boolean;
+      function SelectedDuetName(Track: integer): UTF8String;
       procedure OpenEditor;
       procedure DoJoker(Team: integer; SDL_ModState: Word);
       procedure SelectPlayers;
@@ -357,8 +380,11 @@ uses
   UNote,
   UParty,
   UPlaylist,
+  UQueueHost,
   UScreenSongMenu,
+  UScreenSongJumpto,
   USkins,
+  UCoverCache,
   UUnicodeUtils,
   Math;
 
@@ -532,7 +558,7 @@ end;
 procedure TScreenSong.ResetScrollList();
 begin
 
-  if (TSongMenuMode(Ini.SongMenu) = smList) then
+  if (SongMenuLayout = smList) then
   begin
     ListMinLine := 0;
 
@@ -563,7 +589,7 @@ end;
 function TScreenSong.SaveState: TSongScreenState;
 begin
   Result.SelectionKey := '';
-  if (Interaction >= 0) and (Interaction <= High(CatSongs.Song)) then
+  if not SelectFirst and (Interaction >= 0) and (Interaction <= High(CatSongs.Song)) then
     Result.SelectionKey := SongSelectionKey(CatSongs.Song[Interaction]);
   Result.SearchActive := (CatSongs.CatNumShow = -2);
 end;
@@ -594,7 +620,10 @@ begin
 
   if State.SearchActive then
   begin
-    ScreenSongJumpto.ReapplyFilter;
+    if CatSongs.Choice.Active then
+      ApplySongChoice(false)
+    else
+      ScreenSongJumpto.ReapplyFilter;
     if (Target <> -1) and CatSongs.Song[Target].Visible then
       SkipTo(CatSongs.VisibleIndex(Target), Target, CatSongs.VisibleSongs);
   end
@@ -685,7 +714,7 @@ begin
     end
     else
     begin
-      if (TSongMenuMode(Ini.SongMenu) <> smList) then
+      if (SongMenuLayout <> smList) then
       begin
         AudioPlayback.PlaySound(SoundLib.Change);
         SelectNext(false);
@@ -723,7 +752,7 @@ begin
     end
     else
     begin
-      if (TSongMenuMode(Ini.SongMenu) <> smList) then
+      if (SongMenuLayout <> smList) then
       begin
         AudioPlayback.PlaySound(SoundLib.Change);
         SelectPrev;
@@ -745,12 +774,12 @@ var
 begin
   CloseMessage();
 
-  if (FreeListMode) and not (TSongMenuMode(Ini.SongMenu) in [smList]) then
+  if (FreeListMode) and not (SongMenuLayout in [smList]) then
   begin
     //Only Change Cat when not in Playlist or Search Mode
     if (CatSongs.CatNumShow > -2) then
     begin
-      if (TSongMenuMode(Ini.SongMenu) <> smChessboard) then
+      if (SongMenuLayout <> smChessboard) then
       begin
         //Cat Change Hack
         if Ini.TabsAtStartup = 1 then
@@ -793,7 +822,7 @@ begin
     end
     else
     begin
-      if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
+      if (SongMenuLayout = smChessboard) then
       begin
         // chessboard change row
         SelectNextRow;
@@ -809,12 +838,12 @@ var
 begin
   CloseMessage();
 
-  if (FreeListMode) and not (TSongMenuMode(Ini.SongMenu) in [smList]) then
+  if (FreeListMode) and not (SongMenuLayout in [smList]) then
   begin
     //Only Change Cat when not in Playlist or Search Mode
     if (CatSongs.CatNumShow > -2) then
     begin
-      if (TSongMenuMode(Ini.SongMenu) <> smChessboard) then
+      if (SongMenuLayout <> smChessboard) then
       begin
         //Cat Change Hack
         if Ini.TabsAtStartup = 1 then
@@ -859,7 +888,7 @@ begin
     end
     else
     begin
-      if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
+      if (SongMenuLayout = smChessboard) then
       begin
         // chessboard change row
         SelectPrevRow;
@@ -897,6 +926,26 @@ begin
   else if (ScreenSongJumpto.Visible) then
   begin
     Result := ScreenSongJumpto.ParseInput(PressedKey, CharCode, PressedDown);
+    Exit;
+  end
+  else if Singers.Visible then
+  begin
+    Result := Singers.ParseInput(PressedKey, CharCode, PressedDown);
+    Exit;
+  end
+  else if Filter.Visible then
+  begin
+    Result := Filter.ParseInput(PressedKey, CharCode, PressedDown);
+    Exit;
+  end
+  else if Queue.Visible then
+  begin
+    Result := Queue.ParseInput(PressedKey, CharCode, PressedDown);
+    Exit;
+  end
+  else if Board.Visible then
+  begin
+    Result := Board.ParseInput(PressedKey, CharCode, PressedDown);
     Exit;
   end;
 
@@ -1128,6 +1177,46 @@ begin
           Exit;
         end;
 
+      SDLK_N, SDLK_F13: // who is singing? F13: shoulder button of a controller
+        begin
+          if CanChangeSingers then
+          begin
+            CloseMessage;
+            Singers.Open;
+          end;
+          Exit;
+        end;
+
+      SDLK_U, SDLK_F15: // the queue. F15: back button of a controller
+        begin
+          if CanQueue then
+          begin
+            CloseMessage;
+            Queue.Open;
+          end;
+          Exit;
+        end;
+
+      SDLK_B, SDLK_F16: // the leaderboard. F16: right stick of a controller
+        begin
+          if CanShowBoard then
+          begin
+            CloseMessage;
+            Board.Open;
+          end;
+          Exit;
+        end;
+
+      SDLK_L, SDLK_F14: // sort and filter. F14: shoulder button of a controller
+        begin
+          if CanFilter then
+          begin
+            CloseMessage;
+            Filter.Open;
+          end;
+          Exit;
+        end;
+
       SDLK_J: //Show Jumpto Menu
         begin
           if (Songs.SongList.Count > 0) and (FreeListMode) then
@@ -1314,6 +1403,8 @@ begin
           begin
             Fix := true;
 
+            CatSongs.Choice.Clear;
+
             //On Escape goto Cat-List Hack
             if (Ini.Tabs = 1) and (CatSongs.CatNumShow <> -1) then
             begin
@@ -1328,7 +1419,7 @@ begin
                   break;
               end;
 
-              if not (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) then
+              if not (SongMenuLayout in [smChessboard, smList]) then
               begin
                 if (I <= 1) then
                   Interaction := High(CatSongs.Song)
@@ -1368,7 +1459,7 @@ begin
               if (Fix) then
               begin
                 SelectNext;
-                if (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) then
+                if (SongMenuLayout in [smChessboard, smList]) then
                   SkipTo(CatSongs.VisibleIndex(Interaction), Interaction, CatSongs.VisibleSongs)
                 else
                   FixSelected;
@@ -1396,7 +1487,7 @@ begin
                 //Show Wrong Song when Tabs on Fix
                 SelectNext;
                 SelectPrev;
-                if (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) then
+                if (SongMenuLayout in [smChessboard, smList]) then
                   SkipTo(CatSongs.VisibleIndex(Interaction), Interaction, CatSongs.VisibleSongs)
                 else
                   FixSelected;
@@ -1427,7 +1518,7 @@ begin
             CheckFadeTo(@ScreenMain,'MSG_END_PARTY');
           end;
 
-          if (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) then
+          if (SongMenuLayout in [smChessboard, smList]) then
             SetScrollRefresh;
 
         end;
@@ -1557,7 +1648,7 @@ begin
         begin
           LastSelectTime := SDL_GetTicks;
 
-          if (TSongMenuMode(Ini.SongMenu) = smList) then
+          if (SongMenuLayout = smList) then
             ParseInputNextHorizontal(PressedKey, CharCode, PressedDown)
           else
             ParseInputNextVertical(PressedKey, CharCode, PressedDown);
@@ -1567,7 +1658,7 @@ begin
         begin
           LastSelectTime := SDL_GetTicks;
 
-          if (TSongMenuMode(Ini.SongMenu) = smList) then
+          if (SongMenuLayout = smList) then
             ParseInputPrevHorizontal(PressedKey, CharCode, PressedDown)
           else
             ParseInputPrevVertical(PressedKey, CharCode, PressedDown);
@@ -1577,7 +1668,7 @@ begin
         begin
           LastSelectTime := SDL_GetTicks;
 
-          if (TSongMenuMode(Ini.SongMenu) = smList) then
+          if (SongMenuLayout = smList) then
             ParseInputNextVertical(PressedKey, CharCode, PressedDown)
           else
             ParseInputNextHorizontal(PressedKey, CharCode, PressedDown);
@@ -1587,7 +1678,7 @@ begin
         begin
           LastSelectTime := SDL_GetTicks;
 
-          if (TSongMenuMode(Ini.SongMenu) = smList) then
+          if (SongMenuLayout = smList) then
             ParseInputPrevVertical(PressedKey, CharCode, PressedDown)
           else
             ParseInputPrevHorizontal(PressedKey, CharCode, PressedDown);
@@ -1668,10 +1759,32 @@ begin
     Result := ScreenSongJumpTo.ParseMouse(MouseButton, BtnDown, X, Y);
     exit;
   end
+  else if Singers.Visible then
+  begin
+    Result := Singers.ParseMouse(MouseButton, BtnDown, X, Y);
+    exit;
+  end
+  else if Filter.Visible then
+  begin
+    Result := Filter.ParseMouse(MouseButton, BtnDown, X, Y);
+    exit;
+  end
+  else if Queue.Visible then
+  begin
+    Result := Queue.ParseMouse(MouseButton, BtnDown, X, Y);
+    exit;
+  end
+  else if Board.Visible then
+  begin
+    Result := Board.ParseMouse(MouseButton, BtnDown, X, Y);
+    exit;
+  end
   else // no extension visible
   begin
 
-    case TSongMenuMode(Ini.SongMenu) of
+    if SongMenuIsGrid then
+      Result := ParseMouseGrid(MouseButton, BtnDown, X, Y)
+    else case SongMenuLayout of
       smChessboard: Result := ParseMouseChessboard(MouseButton, BtnDown, X, Y);
       smList: Result := ParseMouseList(MouseButton, BtnDown, X, Y);
       else
@@ -1727,7 +1840,7 @@ var
 begin
   Result := Button[ButtonIndex].GetMouseOverArea;
 
-  if (TSongMenuMode(Ini.SongMenu) = smList) then
+  if (SongMenuLayout = smList) then
   begin
     ListIndex := -1;
     for B := 0 to ButtonIndex do
@@ -1802,6 +1915,52 @@ begin
       end;
     end;
 
+  end;
+end;
+
+function TScreenSong.ParseMouseGrid(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
+var
+  Song: integer;
+
+  procedure Select;
+  begin
+    isScrolling := false;
+    OnSongDeSelect;
+    Interaction := Song;
+    Grid.SelectedByMouse;
+    FixSelected;
+    LastScrollStopTime := SDL_GetTicks;
+  end;
+
+begin
+  Result := true;
+  // the songs of a party round are drawn by lot, the mouse only confirms them
+  if BtnDown and RightMbESC and (MouseButton = SDL_BUTTON_RIGHT) then
+    Result := ParseInput(SDLK_ESCAPE, 0, true)
+  else if BtnDown and (MouseButton = SDL_BUTTON_WHEELDOWN) then
+    Grid.Wheel(1)
+  else if BtnDown and (MouseButton = SDL_BUTTON_WHEELUP) then
+    Grid.Wheel(-1)
+  else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanChangeSingers and Grid.OnSingers(X, Y) then
+    Singers.Open
+  else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanFilter and Grid.OnSorting(X, Y) then
+    Filter.Open
+  else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanQueue and Grid.OnQueue(X, Y) then
+    Queue.Open
+  else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanShowBoard and Grid.OnBoard(X, Y) then
+    Board.Open
+  else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanFilter and Grid.OnChoice(X, Y) then
+    ParseInput(SDLK_ESCAPE, 0, true)
+  else if not BtnDown or (MouseButton = SDL_BUTTON_LEFT) then
+  begin
+    Song := Grid.SongAt(X, Y);
+    if (Song >= 0) and (Song = Interaction) and BtnDown then
+      ParseInput(SDLK_RETURN, 0, true)
+    else if (Song >= 0) and (Song <> Interaction) and (FreeListMode or (Mode = smMedley)) then
+    begin
+      CloseMessage;
+      Select;
+    end;
   end;
 end;
 
@@ -1953,6 +2112,16 @@ begin
 
 end;
 
+destructor TScreenSong.Destroy;
+begin
+  Grid.Free;
+  Singers.Free;
+  Filter.Free;
+  Queue.Free;
+  Board.Free;
+  inherited;
+end;
+
 constructor TScreenSong.Create;
 var
   I, Num, Padding: integer;
@@ -1962,6 +2131,11 @@ var
 begin
   inherited Create;
 
+  Grid := TSongGrid.Create;
+  Singers := TSongSingers.Create;
+  Filter := TSongFilterPanel.Create;
+  Queue := TSongQueuePanel.Create;
+  Board := TSongBoardPanel.Create;
   LoadFromTheme(Theme.Song);
 
   TextArtist := AddText(Theme.Song.TextArtist);
@@ -2329,6 +2503,8 @@ var
   B: integer;
   CoverFile: IPath;
 begin
+  CoverCacheClear;
+  Grid.Reset;
   if (Length(Button) = 0) or (Length(CatSongs.Song) = 0) then
     Exit;
 
@@ -2390,7 +2566,9 @@ end;
 
 procedure TScreenSong.SetScrollRefresh;
 begin
-  case TSongMenuMode(Ini.SongMenu) of
+  if SongMenuIsGrid then
+    Exit; // is laid out in every frame
+  case SongMenuLayout of
     smRoulette: SetRouletteScrollRefresh;
     smChessboard: SetChessboardScrollRefresh;
     else SetListScrollRefresh;
@@ -2431,17 +2609,23 @@ var
     Statics[Static6PlayersDuetSingerP6].Visible := false;
   end;
 begin
+  if SongMenuIsGrid then
+  begin
+    SetGridScroll;
+    Exit;
+  end;
+
   VS := CatSongs.VisibleSongs;
   if VS > 0 then
   begin
 
-    case TSongMenuMode(Ini.SongMenu) of
+    case SongMenuLayout of
       smRoulette: SetRouletteScroll;
       smChessboard: SetChessboardScroll;
       else SetListScroll;
     end;
 
-    if (TSongMenuMode(Ini.SongMenu) <> smList) then
+    if (SongMenuLayout <> smList) then
     begin
       // Set visibility of video icon
       Statics[VideoIcon].Visible := CatSongs.Song[Interaction].Video.IsSet;
@@ -2750,6 +2934,19 @@ begin
       Button[B].Z := Z / 2 + 0.3;
     end;
   end;
+end;
+
+(**
+ * Grid
+ *)
+procedure TScreenSong.SetGridScroll;
+begin
+  Grid.Update(Interaction);
+  // the rules of the chessboard need these
+  Theme.Song.Cover.Cols := Grid.Columns;
+  Theme.Song.Cover.Rows := Grid.VisibleRows;
+  FirstVisibleSongIndex := Grid.First;
+  LastVisibleSongIndex := Grid.Last;
 end;
 
 (**
@@ -3093,7 +3290,7 @@ begin
 
   CloseMessage();
 
-  if (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) then
+  if (SongMenuLayout in [smChessboard, smList]) then
   begin
     Statics[StaticActual].Texture.X := Theme.Song.Cover.SelectX;
     Statics[StaticActual].Texture.Y := Theme.Song.Cover.SelectY;
@@ -3111,7 +3308,7 @@ begin
     Statics[StaticActual].Visible := false;
   end;
 
-  if (TSongMenuMode(Ini.SongMenu) <> smList) then
+  if (SongMenuLayout <> smList) then
   begin
     for I := 0 to High(StaticsList) do
     begin
@@ -3198,6 +3395,19 @@ begin
   if Mode = smMedley then
     Mode := smNormal;
 
+  Singers.Cancel;
+  Filter.Cancel;
+  Queue.Cancel;
+  Board.Cancel;
+
+  // parties and the jukebox start with all songs
+  if (CatSongs.CatNumShow = -2) and CatSongs.Choice.Active and
+      (Party.bPartyGame or (Mode <> smNormal) or not SongMenuIsGrid) then
+  begin
+    CatSongs.Choice.Clear;
+    ApplySongChoice(false);
+  end;
+
   // The player-selection screen normally initializes Player. When players are
   // selected after the song, however, the song screen is shown first.
   ScreenName.LoadPlayersFromIni(false);
@@ -3252,10 +3462,11 @@ begin
     ScreenSongMenu.MenuShow(SM_Jukebox);
 
   isScrolling := false;
+  Grid.Reset;
   SetJoker;
   SetStatics;
 
-  if (TSongMenuMode(Ini.SongMenu) = smList) then
+  if (SongMenuLayout = smList) then
   begin
     SetScroll;
     SetScrollRefresh;
@@ -3321,7 +3532,15 @@ begin
   else if (ScreenSongJumpto.Visible) then
   begin
     ScreenSongJumpto.Draw;
-  end;
+  end
+  else if Singers.Visible then
+    Singers.Draw
+  else if Filter.Visible then
+    Filter.Draw
+  else if Queue.Visible then
+    Queue.Draw
+  else if Board.Visible then
+    Board.Draw;
 end;
 
 function TScreenSong.FinishedMusic: boolean;
@@ -3397,6 +3616,18 @@ begin
   // Song Menu Style
   SetScroll;
 
+  if SongMenuIsGrid then
+  begin
+    DrawBG;
+    // Just call this once
+    // when Screens = 2
+    if Assigned(fCurrentVideo) and (ScreenAct = 1) then
+      fCurrentVideo.GetFrame(CatSongs.Song[Interaction].VideoGAP + AudioPlayback.Position);
+    Grid.Draw(fCurrentVideo, (PreviewOpened = Interaction) and not AudioPlayback.Finished and (PreviewEnd > 0));
+    DrawExtensions;
+    Exit(true);
+  end;
+
   //Log.BenchmarkEnd(5);
   //Log.LogBenchmark('SetScroll4', 5);
 
@@ -3404,7 +3635,7 @@ begin
     CoverTime := 0;
 
   //Fading Functions, Only if Covertime is under 5 Seconds
-  if (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) then
+  if (SongMenuLayout in [smChessboard, smList]) then
   begin
     if not(Assigned(fCurrentVideo)) then
       Statics[StaticActual].Texture.Alpha := 1
@@ -3523,7 +3754,7 @@ begin
     end;
   end;
 
-  if (TSongMenuMode(Ini.SongMenu) = smRoulette) then
+  if (SongMenuLayout = smRoulette) then
     VideoAlpha := Button[interaction].Texture.Alpha * (CoverTime-1)
   else
     VideoAlpha := 1;
@@ -3532,7 +3763,7 @@ begin
   //We draw Buttons for our own
   for I := 0 to High(Button) do
   begin
-    if (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) or (((I<>Interaction) or not Assigned(fCurrentVideo) or (VideoAlpha<1) or FinishedMusic)) then
+    if (SongMenuLayout in [smChessboard, smList]) or (((I<>Interaction) or not Assigned(fCurrentVideo) or (VideoAlpha<1) or FinishedMusic)) then
     begin
         // todo: there's probably a better way to set the selected one
         //  but it's better than every not-yet-selected button being rendered as selected
@@ -3556,7 +3787,7 @@ begin
     fCurrentVideo.Alpha := VideoAlpha;
 
     //set up window
-    if (TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) then
+    if (SongMenuLayout in [smChessboard, smList]) then
     begin
         fCurrentVideo.SetScreenPosition(Theme.Song.Cover.SelectX, Theme.Song.Cover.SelectY, 1);
         fCurrentVideo.Width := Theme.Song.Cover.SelectW;
@@ -3630,7 +3861,7 @@ begin
     NextInt := (Interaction + Skip) mod Length(Interactions);
     OriginalInteraction := Interaction;
 
-    if not ((TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) and (NextInt < Interaction)) then
+    if not ((SongMenuLayout in [smChessboard, smList]) and (NextInt < Interaction)) then
       Interaction := NextInt;
 
     if (Interaction <> OriginalInteraction) then
@@ -3643,12 +3874,12 @@ begin
       SongCurrent := SongCurrent - VS;
     end;
 
-   // if ((TSongMenuMode(Ini.SongMenu) in [smList]) and (NextInt = 0)) then
+   // if ((SongMenuLayout in [smList]) and (NextInt = 0)) then
    //   SongCurrent := -1;
 
     if (not onlyFix) then
     begin
-      if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
+      if (SongMenuLayout = smChessboard) then
       begin
         if (not Button[Interaction].Visible) then
           ChessboardMinLine := ChessboardMinLine + 1;
@@ -3683,13 +3914,13 @@ begin
     PrevInt := (Interaction - Skip + Length(Interactions)) mod Length(Interactions);
     OriginalInteraction := Interaction;
 
-    if not ((TSongMenuMode(Ini.SongMenu) in [smChessboard, smList]) and (PrevInt > Interaction)) then
+    if not ((SongMenuLayout in [smChessboard, smList]) and (PrevInt > Interaction)) then
       Interaction := PrevInt;
 
     if (Interaction <> OriginalInteraction) then
       SongTarget := SongTarget - 1;
 
-    if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
+    if (SongMenuLayout = smChessboard) then
     begin
       if (not Button[Interaction].Visible) then
         ChessboardMinLine := ChessboardMinLine - 1;
@@ -3981,7 +4212,7 @@ var
   MaxLine: integer;
   TargetLine: integer;
 begin
-  if (TSongMenuMode(Ini.SongMenu) = smRoulette) then
+  if (SongMenuLayout = smRoulette) then
   begin
     Interaction := High(CatSongs.Song);
     SongTarget  := 0;
@@ -4010,7 +4241,7 @@ begin
       VS := CatSongs.VisibleSongs;
   end;
 
-  if (TSongMenuMode(Ini.SongMenu) = smChessboard) then
+  if (SongMenuLayout = smChessboard) then
   begin
     Interaction := TargetInteraction;
     SongTarget := Interaction;
@@ -4044,7 +4275,7 @@ begin
     OnSongSelect;
   end;
 
-  if (TSongMenuMode(Ini.SongMenu) = smList) then
+  if (SongMenuLayout = smList) then
   begin
     Interaction := TargetInteraction;
     SongTarget := Interaction;
@@ -4383,6 +4614,110 @@ begin
 end;
 
 //Procedures for Menu
+
+function TScreenSong.CanChangeSingers: boolean;
+begin
+  // the teams of a party are fixed and nobody sings in the jukebox
+  Result := SongMenuIsGrid and (Mode in [smNormal, smMedley]) and not Party.bPartyGame;
+end;
+
+function TScreenSong.CanQueue: boolean;
+begin
+  Result := QueueAllowed and (Mode = smNormal) and not MakeMedley;
+end;
+
+function TScreenSong.CanShowBoard: boolean;
+begin
+  Result := CanQueue and (Ini.ShowScores > 0);
+end;
+
+function TScreenSong.CanFilter: boolean;
+begin
+  // a medley and the jukebox keep indices into the list of songs
+  Result := SongMenuIsGrid and FreeListMode and (Mode = smNormal) and not Party.bPartyGame and CanReloadSongs and
+      (Songs.SongList.Count > 0);
+end;
+
+procedure TScreenSong.OpenSearch;
+begin
+  ScreenSongJumpto.Visible := true;
+end;
+
+procedure TScreenSong.ApplySongChoice(Resort: boolean);
+var
+  Current: TSong;
+  I, Target: integer;
+  Previewed: boolean;
+begin
+  Current := nil;
+  if InRange(Interaction, 0, High(CatSongs.Song)) then
+    Current := CatSongs.Song[Interaction];
+  Previewed := (PreviewOpened >= 0) and (PreviewOpened = Interaction);
+
+  // with categories the list is made again when the panel is closed
+  if Resort and (Ini.Tabs = 0) then
+  begin
+    CatSongs.Refresh;
+    SyncCoversToSongs;
+    PlaylistMan.SongListSorted;
+    ResetRandomSongState;
+  end;
+  CatSongs.SetFilter(CatSongs.SearchText, CatSongs.SearchType);
+  if PlaylistMan.CurPlayList <> -1 then
+    PlaylistMan.UnsetPlaylist;
+  NextRandomSearchIdx := CatSongs.VisibleSongs;
+  if Trim(CatSongs.SearchText) = '' then
+    HideCatTL
+  else
+    ShowCatTLCustom(Format(Theme.SongJumpto.CatText, [CatSongs.SearchText]));
+
+  // another sorting starts at its first song. With a filter the song stays selected, if it is still there
+  Target := -1;
+  for I := 0 to High(CatSongs.Song) do
+    if CatSongs.Song[I].Visible and ((Target < 0) or (CatSongs.Song[I] = Current)) then
+    begin
+      Target := I;
+      if Resort or (CatSongs.Song[I] = Current) then
+        Break;
+    end;
+  if Target >= 0 then
+  begin
+    SkipTo(CatSongs.VisibleIndex(Target), Target, CatSongs.VisibleSongs);
+    Interaction := Target;
+    FixSelected;
+  end
+  else
+    Interaction := 0;
+  SetScrollRefresh;
+
+  if (Target >= 0) and (CatSongs.Song[Target] = Current) then
+  begin
+    if Previewed then
+      PreviewOpened := Target;
+  end
+  else
+  begin
+    OnSongDeSelect;
+    if Target >= 0 then
+    begin
+      ChangeMusic;
+      OnSongSelect;
+    end;
+  end;
+end;
+
+function TScreenSong.SelectedIsDuet: boolean;
+begin
+  Result := (CatSongs.VisibleSongs > 0) and InRange(Interaction, 0, High(CatSongs.Song)) and
+      CatSongs.Song[Interaction].isDuet;
+end;
+
+function TScreenSong.SelectedDuetName(Track: integer): UTF8String;
+begin
+  Result := '';
+  if SelectedIsDuet and InRange(Track, 0, High(CatSongs.Song[Interaction].DuetNames)) then
+    Result := CatSongs.Song[Interaction].DuetNames[Track];
+end;
 
 procedure TScreenSong.StartSong;
 begin

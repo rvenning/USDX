@@ -67,6 +67,7 @@ uses
 
 type
   InteractionID = (
+    iPitchFeedbackSlide,
     iScreenFadeSlide,
     iEffectSingSlide,
     iOnSongClickSlide,
@@ -160,6 +161,7 @@ end;
 procedure TScreenOptionsAdvanced.LoadWidgets;
 begin
   // when editing this, also update the InteractionID enum declaration
+  AddSelectSlide('SING_OPTIONS_ADVANCED_PITCH', Ini.PitchFeedback, IPitchFeedbackTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_SCREENFADE', Ini.ScreenFade, IScreenFadeTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_EFFECTSING', Ini.EffectSing, IEffectSingTranslated);
   AddSelectSlide('SING_OPTIONS_ADVANCED_ONSONGCLICK', Ini.OnSongClick, IOnSongClickTranslated);

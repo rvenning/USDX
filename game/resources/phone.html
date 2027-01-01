@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<!-- UltraStar Deluxe - Karaoke Game. SPDX-License-Identifier: GPL-2.0-or-later
+     The page for the phones of the guests, see src/base/URemote.pas -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d1c">
+<title>Karaoke queue</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --ink: #0b0d1c; --ink2: #171a33; --panel: #262a4b; --line: #3b4070; --text: #eef0fb; --muted: #a2a7c9;
+  --coral: #ff646b; --teal: #2ec4b6; --amber: #ffb547; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: linear-gradient(var(--ink), var(--ink2)) fixed; color: var(--text);
+  font: 16px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; min-height: 100vh;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; border-radius: 12px; background: var(--panel); min-height: 44px; padding: 0 16px; font-weight: 600; }
+button:disabled { opacity: .45; }
+button.main { background: var(--coral); color: #2a0509; }
+button.quiet { background: none; color: var(--muted); }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+[hidden] { display: none !important; }
+header { position: sticky; top: 0; z-index: 2; background: var(--ink); padding: calc(12px + env(safe-area-inset-top)) 16px 12px; }
+#now { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+#now b, #now span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#now div { flex: 1; min-width: 0; }
+#now span, .small { color: var(--muted); font-size: 14px; }
+#now i { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--muted); }
+#now i.on { background: var(--teal); }
+#search { width: 100%; margin-top: 10px; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--ink2); padding: 0 14px; }
+#search::placeholder { color: var(--muted); }
+main { max-width: 720px; margin: 0 auto; padding: 4px 12px; }
+ul { list-style: none; margin: 0; padding: 0; }
+.song { display: flex; width: 100%; align-items: center; gap: 12px; text-align: left; background: none; border-radius: 12px; padding: 7px 4px; font-weight: 400; }
+.song:active { background: var(--panel); }
+.cover { flex: none; width: 52px; height: 52px; border-radius: 8px; background: var(--panel); display: grid; place-items: center; font-weight: 700;
+  font-size: 22px; color: var(--muted); overflow: hidden; }
+.cover img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.what { flex: 1; min-width: 0; }
+.what b, .what span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.what span { color: var(--muted); font-size: 14px; }
+.tag { flex: none; color: var(--amber); font-size: 13px; }
+.entry { background: var(--ink2); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; margin: 8px 0; }
+.entry.mine { border-color: var(--teal); }
+.entry > div { display: flex; align-items: center; gap: 10px; }
+.entry .place { flex: none; width: 26px; text-align: center; font-weight: 700; color: var(--muted); }
+.entry .what span.who { color: var(--teal); }
+.tools { justify-content: flex-end; margin-top: 6px; }
+.tools button { min-height: 40px; padding: 0 13px; font-size: 14px; }
+nav { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; background: var(--ink); border-top: 1px solid var(--line);
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+nav button { flex: 1; max-width: 360px; margin: 0 auto; min-height: 48px; }
+nav button[aria-selected=true] { background: var(--coral); color: #2a0509; }
+.host { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.host button { flex: 1 1 40%; }
+.empty { color: var(--muted); text-align: center; padding: 36px 16px; }
+dialog { border: 0; padding: 0; color: inherit; background: var(--ink2); width: min(560px, 100%); max-width: 100%; margin: auto auto 0;
+  border-radius: 20px 20px 0 0; max-height: 92vh; overflow: auto; }
+dialog::backdrop { background: rgba(5, 6, 14, .72); }
+dialog > div, dialog > form { padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); }
+dialog h2 { margin: 0; font-size: 21px; overflow-wrap: anywhere; }
+dialog h3 { margin: 18px 0 8px; font-size: 15px; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button { border: 1px solid var(--line); border-radius: 22px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.chips button[aria-pressed=true] { background: var(--teal); border-color: var(--teal); color: #03211e; }
+.row { display: flex; gap: 8px; margin-top: 10px; }
+.row input { flex: 1; min-width: 0; height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--ink); padding: 0 14px; }
+.wide { width: 100%; min-height: 54px; margin-top: 18px; font-size: 18px; }
+#toast { position: fixed; z-index: 5; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content;
+  max-width: calc(100% - 32px); background: var(--text); color: var(--ink); border-radius: 12px; padding: 12px 16px; font-weight: 600; }
+.seg { display: flex; gap: 6px; margin: 10px 0 4px; }
+.seg button { flex: 1; padding: 0 6px; }
+.seg button[aria-pressed=true] { background: var(--teal); color: #03211e; }
+.rank { display: flex; align-items: center; gap: 10px; background: var(--ink2); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; margin: 8px 0; }
+.rank.mine { border-color: var(--teal); }
+.rank .medal { flex: none; width: 30px; height: 30px; border-radius: 15px; display: grid; place-items: center; font-weight: 700; color: var(--muted); }
+.rank .p1 { background: var(--amber); color: var(--ink); }
+.rank .p2 { background: #c7d1e6; color: var(--ink); }
+.rank .p3 { background: #d98c59; color: var(--ink); }
+.rank .points { flex: none; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; }
+.rank .points.few { font-weight: 400; font-size: 14px; color: var(--muted); }
+.rank .up { color: var(--teal); } .rank .down { color: var(--coral); } .rank .new { color: var(--amber); }
+.award b { display: block; color: var(--amber); font-size: 15px; }
+.award strong { display: block; font-size: 18px; overflow-wrap: anywhere; }
+#scores h2 { font-size: 19px; margin: 22px 0 4px; }
+.bad { color: var(--coral); min-height: 22px; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <div id="now"><i></i><div><b id="nowTitle">Karaoke queue</b><span id="nowWho">Connecting…</span></div></div>
+  <input id="search" type="search" placeholder="Search for a song or artist" aria-label="Search for a song or artist" autocomplete="off" enterkeyhint="search">
+</header>
+<main>
+  <section id="songs"><ul id="list"></ul><div id="end"></div></section>
+  <section id="queue" hidden>
+    <div class="host" id="hostTools" hidden>
+      <button id="start" class="main">Start</button>
+      <button id="wait">Wait</button>
+      <button id="skip">End this song</button>
+      <button id="fair">Fair turns: off</button>
+      <button id="finale">Finish the evening</button>
+    </div>
+    <p class="small" id="length"></p>
+    <ul id="entries"></ul>
+    <p class="empty" id="beHostRow"><button class="quiet" id="beHost">I am the host</button></p>
+  </section>
+  <section id="scores" hidden>
+    <div class="seg" role="group" aria-label="List">
+      <button id="view0" aria-pressed="true">Tonight</button>
+      <button id="view1" aria-pressed="false">Beat yourself</button>
+      <button id="view2" aria-pressed="false">All time</button>
+    </div>
+    <div class="seg" id="levels" role="group" aria-label="Difficulty" hidden></div>
+    <p class="small" id="about"></p>
+    <ul id="ranks"></ul>
+    <div id="awards" hidden><h2>Awards</h2><ul id="awardList"></ul></div>
+  </section>
+</main>
+<nav role="tablist">
+  <button role="tab" id="tabSongs" aria-selected="true">Songs</button>
+  <button role="tab" id="tabQueue" aria-selected="false">Queue</button>
+  <button role="tab" id="tabScores" aria-selected="false" hidden>Scores</button>
+</nav>
+<div id="toast" role="status" hidden></div>
+
+<dialog id="sheet" aria-labelledby="sheetTitle"><div>
+  <h2 id="sheetTitle"></h2><div class="small" id="sheetArtist"></div>
+  <h3>Who sings?</h3>
+  <div class="chips" id="people"></div>
+  <form class="row" id="newForm"><input id="newName" maxlength="24" placeholder="Another name" aria-label="Another name" autocomplete="off" enterkeyhint="done"><button>Add name</button></form>
+  <p class="bad" id="sheetBad" role="alert"></p>
+  <button class="main wide" id="add">Add to queue</button>
+  <button class="quiet wide" id="cancel" style="margin-top:4px">Cancel</button>
+</div></dialog>
+
+<dialog id="ask" aria-labelledby="askTitle"><form id="askForm">
+  <h2 id="askTitle"></h2><p class="small" id="askText"></p>
+  <div class="row"><input id="askInput" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+  <p class="bad" id="askBad" role="alert"></p>
+  <button class="main wide" id="askOk">OK</button>
+  <button class="quiet wide" type="button" id="askCancel" style="margin-top:4px">Cancel</button>
+</form></dialog>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem('encore.' + k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { localStorage.setItem('encore.' + k, v); } catch (e) { } }
+};
+const REASONS = {
+  code: 'This code is not right. Scan the code on the screen again.', party: 'The queue is not used in party mode.',
+  song: 'This song is not there any more.', name: 'This name cannot be used.', limit: 'That are too many singers for the microphones.',
+  many: 'You have 20 songs in the queue. Wait until some of them were sung.', full: 'The queue is full.', gone: 'This song is not in the queue any more.',
+  pin: 'This PIN is not right.', pinwait: 'Too many tries. Wait a minute.', host: 'Only the host can do this.', request: 'This did not work.'
+};
+
+let code = decodeURIComponent(location.hash.slice(1)).trim().toLowerCase() || store.get('code');
+let phone = store.get('phone');
+if (!/^[0-9a-f]{32}$/.test(phone)) {
+  phone = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  store.set('phone', phone);
+}
+let songs = [], songsVersion = 0, state = null, found = [], shown = 0, song = null, chosen = [], extra = [], asking = null, timer = 0, failed = 0,
+  board = null, boardVersion = 0, view = 0, level = -1;
+
+async function call(path, form) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 8000);
+  try {
+    const r = await fetch(path, { method: form ? 'POST' : 'GET', headers: { 'X-Code': code, 'X-Phone': phone },
+      body: form ? new URLSearchParams(form).toString() : undefined, cache: 'no-store', signal: stop.signal });
+    const data = await r.json();
+    if (!r.ok) throw Object.assign(new Error(REASONS[data.error] || REASONS.request), { reason: data.error });
+    return data;
+  } finally { clearTimeout(t); }
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const names = a => a.length === 0 ? 'Anyone' : a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const time = s => s ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : '';
+const message = e => e.reason ? e.message : 'No connection to the game.';
+
+/* songs */
+function search() {
+  const words = plain($('search').value).split(/\s+/).filter(Boolean);
+  found = words.length ? songs.filter(s => words.every(w => s.text.includes(w))) : songs;
+  shown = 0;
+  $('list').replaceChildren();
+  more();
+  if (!found.length) $('list').append(el('li', 'empty', songs.length ? 'No song was found.' : 'There are no songs.'));
+}
+function more() {
+  const part = document.createDocumentFragment();
+  for (const s of found.slice(shown, shown + 40)) {
+    const b = el('button', 'song'), c = el('span', 'cover'), w = el('span', 'what');
+    b.type = 'button';
+    if (s.cover) {
+      const i = el('img'); i.loading = 'lazy'; i.alt = '';
+      const from = '/cover?id=' + s.id + '&k=' + encodeURIComponent(code);
+      // once more, many phones can ask at the same time
+      i.onerror = () => { i.onerror = () => { c.textContent = s.artist.slice(0, 1); }; setTimeout(() => { i.src = from + '&again'; }, 2500); };
+      i.src = from;
+      c.append(i);
+    } else c.textContent = s.artist.slice(0, 1);
+    w.append(el('b', '', s.title), el('span', '', s.artist + (s.year ? ', ' + s.year : '')));
+    b.append(c, w);
+    if (s.duet) b.append(el('span', 'tag', 'Duet'));
+    b.onclick = () => openSheet(s);
+    const li = el('li'); li.append(b); part.append(li);
+  }
+  shown += 40;
+  $('list').append(part);
+}
+new IntersectionObserver(e => { if (e[0].isIntersecting && shown < found.length) more(); }, { rootMargin: '800px' }).observe($('end'));
+$('search').oninput = () => { show('songs'); search(); scrollTo(0, 0); };
+
+async function loadSongs() {
+  const d = await call('/api/songs');
+  songs = d.songs.map(a => ({ id: a[0], artist: a[1], title: a[2], year: a[3], seconds: a[4], stars: a[5], duet: a[6], cover: a[7],
+    text: plain(a[1] + ' ' + a[2] + ' ' + a[8] + ' ' + (a[3] || '')) }));
+  songs.sort((a, b) => a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title));
+  songsVersion = d.version;
+  search();
+}
+
+/* who sings */
+function openSheet(s) {
+  song = s;
+  const last = (() => { try { return JSON.parse(store.get('names') || '[]'); } catch (e) { return []; } })();
+  chosen = last.slice(0, state ? state.limit : 1);
+  extra = last.slice();
+  $('sheetTitle').textContent = s.title;
+  $('sheetArtist').textContent = [s.artist, time(s.seconds), s.duet ? 'Duet' : ''].filter(Boolean).join(', ');
+  $('newName').value = ''; $('sheetBad').textContent = '';
+  drawPeople();
+  $('sheet').showModal();
+}
+function drawPeople() {
+  const all = [];
+  const put = n => { if (!all.some(x => x.toLowerCase() === n.toLowerCase())) all.push(n); };
+  extra.forEach(put);
+  if (state) { state.people.forEach(put); state.queue.forEach(q => q.singers.forEach(put)); }
+  $('people').replaceChildren(...all.map(n => {
+    const b = el('button', '', n), on = chosen.includes(n);
+    b.type = 'button'; b.setAttribute('aria-pressed', on);
+    b.onclick = () => { on ? chosen.splice(chosen.indexOf(n), 1) : choose(n); drawPeople(); };
+    return b;
+  }));
+  $('add').textContent = chosen.length ? 'Add for ' + names(chosen) : 'Add for anyone';
+}
+function choose(n) {
+  const limit = state ? state.limit : 1;
+  $('sheetBad').textContent = '';
+  if (chosen.length >= limit) $('sheetBad').textContent = limit === 1 ? 'Only one microphone is set up.' : 'Only ' + limit + ' microphones are set up.';
+  else chosen.push(n);
+}
+function takeName() {
+  const n = $('newName').value.trim();
+  if (!n) return;
+  if (!extra.some(x => x.toLowerCase() === n.toLowerCase())) extra.unshift(n);
+  const known = [...$('people').children].map(b => b.textContent).find(x => x.toLowerCase() === n.toLowerCase()) || n;
+  if (!chosen.includes(known)) choose(known);
+  $('newName').value = '';
+  drawPeople();
+}
+$('newForm').onsubmit = e => { e.preventDefault(); takeName(); };
+$('cancel').onclick = () => $('sheet').close();
+$('add').onclick = async () => {
+  takeName();
+  if ($('sheetBad').textContent) return;
+  $('add').disabled = true;
+  try {
+    const d = await call('/api/add', [['song', song.id], ...chosen.map(n => ['singer', n])]);
+    store.set('names', JSON.stringify(chosen));
+    $('sheet').close();
+    toast(song.title + ' is number ' + d.place + ' in the queue');
+    poll();
+  } catch (e) { $('sheetBad').textContent = message(e); }
+  $('add').disabled = false;
+};
+
+/* queue */
+async function act(path, form, done) {
+  try { await call(path, form || {}); if (done) toast(done); } catch (e) { toast(message(e)); }
+  poll();
+}
+function button(text, go, label) { const b = el('button', '', text); b.type = 'button'; b.onclick = go; if (label) b.setAttribute('aria-label', label); return b; }
+function drawState() {
+  const q = state.queue, now = state.now;
+  $('tabQueue').textContent = q.length ? 'Queue (' + q.length + ')' : 'Queue';
+  document.querySelector('#now i').className = state.singing ? 'on' : '';
+  if (state.singing) { $('nowTitle').textContent = now.title; $('nowWho').textContent = 'Now singing: ' + names(now.singers); }
+  else if (q.length) {
+    $('nowTitle').textContent = 'Next: ' + q[0].title;
+    $('nowWho').textContent = names(q[0].singers) + (state.nextIn > 0 ? ', starts in ' + state.nextIn : state.nextIn === -1 ? ', waiting' : '');
+  } else { $('nowTitle').textContent = 'Karaoke queue'; $('nowWho').textContent = 'Choose a song to start'; }
+
+  $('hostTools').hidden = !state.host;
+  $('beHostRow').hidden = state.host;
+  $('start').disabled = !q.length || state.singing;
+  $('start').textContent = state.nextIn === -2 ? 'Start the queue' : 'Start now';
+  $('wait').disabled = state.nextIn === -2; $('wait').textContent = state.nextIn === -1 ? 'Go on' : 'Wait';
+  $('skip').disabled = !state.singing;
+  $('fair').textContent = 'Fair turns: ' + (state.fair ? 'on' : 'off');
+  $('finale').hidden = !state.board;
+  $('finale').disabled = !state.finale && !state.canFinish;
+  $('finale').textContent = state.finale ? 'Finale: next' : 'Finish the evening';
+  $('tabScores').hidden = !state.board;
+  if (!state.board && !$('scores').hidden) show('songs');
+  $('length').textContent = q.length ? 'About ' + state.minutes + ' minutes' + (state.fair ? '. People who have not been singing for a while come first.' : '') : '';
+
+  // the list is only built when it is different, a finger could be on a button
+  const key = JSON.stringify([q, state.host]);
+  if (key === drawState.key) return;
+  drawState.key = key;
+  $('entries').replaceChildren(...q.map((e, i) => {
+    const li = el('li', 'entry' + (e.mine ? ' mine' : '')), top = el('div'), w = el('div', 'what');
+    w.append(el('b', '', e.title), el('span', '', e.artist), el('span', 'who', names(e.singers)));
+    top.append(el('span', 'place', String(i + 1)), w);
+    li.append(top);
+    if (state.host || e.mine) {
+      const t = el('div', 'tools');
+      if (state.host && i > 0) t.append(button('First', () => act('/api/move', { id: e.id, place: 1 }), 'Sing ' + e.title + ' next'),
+        button('↑', () => act('/api/move', { id: e.id, place: i }), 'Move ' + e.title + ' up'));
+      if (state.host && i < q.length - 1) t.append(button('↓', () => act('/api/move', { id: e.id, place: i + 2 }), 'Move ' + e.title + ' down'));
+      t.append(button('Remove', () => { if (confirm('Remove ' + e.title + '?')) act('/api/remove', { id: e.id }); }, 'Remove ' + e.title));
+      li.append(t);
+    }
+    return li;
+  }));
+  if (!q.length) $('entries').append(el('li', 'empty', 'The queue is empty. Choose a song and it starts here.'));
+}
+$('start').onclick = () => act('/api/start');
+$('wait').onclick = () => act('/api/wait');
+$('skip').onclick = () => { if (confirm('End the song that is sung now?')) act('/api/skip'); };
+$('finale').onclick = () => {
+  if (state.finale || confirm('Finish the evening? The places and awards are shown on the big screen.')) act('/api/finale');
+};
+$('fair').onclick = () => act('/api/fair', { on: state.fair ? 0 : 1 });
+
+/* leaderboard */
+const ABOUT = ['The best 3 songs of the evening, added up.', 'The best 3 songs of the evening, compared with the usual score.', 'Average of the best 5 songs.'];
+async function loadBoard() {
+  if (!state || !state.board || $('scores').hidden) return;
+  if (state.board !== boardVersion) { const d = await call('/api/board'); board = d.board; boardVersion = d.version; }
+  drawBoard();
+}
+function drawBoard() {
+  if (!board) return;
+  const levels = board.levels, now = levels.find(l => l.level === level) || levels.find(l => l.level === board.level) || levels[0];
+  // the big screen tells it first
+  const secret = state.finale === 1 && view === 0;
+  const mine = (() => { try { return JSON.parse(store.get('names') || '[]').map(n => n.toLowerCase()); } catch (e) { return []; } })();
+  const key = JSON.stringify([boardVersion, view, level, secret, mine]);
+  if (key === drawBoard.key) return;
+  drawBoard.key = key;
+  $('view0').textContent = board.now || !levels.length ? 'Tonight' : 'Last evening';
+  for (const v of [0, 1, 2]) $('view' + v).setAttribute('aria-pressed', v === view);
+  $('levels').hidden = levels.length < 2;
+  $('levels').replaceChildren(...levels.map(l => {
+    const b = button(l.name, () => { level = l.level; drawBoard(); }); b.setAttribute('aria-pressed', l === now); return b;
+  }));
+  const rows = now ? now.lists[view] : [];
+  $('about').textContent = secret ? '' : ABOUT[view];
+  $('ranks').replaceChildren(...(secret ? [] : rows).map(([name, place, value, songs, need, best, usual, before]) => {
+    const li = el('li', 'rank' + (mine.includes(name.toLowerCase()) ? ' mine' : '')), w = el('div', 'what'), s = el('span', '');
+    if (view === 1) s.textContent = 'Usually ' + usual;
+    else s.textContent = (songs === 1 ? '1 song' : songs + ' songs') + ', best ' + best;
+    if (view === 0 && board.now && place !== before) {
+      const up = !before ? 'new' : place < before ? 'up' : 'down';
+      s.append(' ', el('span', up, up === 'new' ? 'new' : (up === 'up' ? '▲ ' : '▼ ') + Math.abs(before - place)));
+      s.lastChild.style.display = 'inline';
+    }
+    w.append(el('b', '', name), s);
+    li.append(el('span', 'medal' + (place > 0 && place < 4 ? ' p' + place : ''), place ? String(place) : ''), w,
+      place ? el('span', 'points', view === 1 ? (value < 0 ? '−' : '+') + Math.abs(value) : String(value)) : el('span', 'points few', songs + ' of ' + need + ' songs'));
+    return li;
+  }));
+  if (secret) $('ranks').append(el('li', 'empty', 'Look at the big screen! The places are being revealed.'));
+  else if (!rows.length) $('ranks').append(el('li', 'empty', view === 1 && levels.length ? 'You need 5 songs from earlier evenings to be compared with yourself.' : 'No scores yet. Choose a name and sing!'));
+  $('awards').hidden = secret || view !== 0 || !board.awards.length;
+  $('awardList').replaceChildren(...board.awards.map(([title, who, detail]) => {
+    const li = el('li', 'entry award'); li.append(el('b', '', title), el('strong', '', who), el('span', 'small', detail)); return li;
+  }));
+}
+for (const v of [0, 1, 2]) $('view' + v).onclick = () => { view = v; drawBoard(); };
+
+/* code and PIN */
+function ask(title, text, numbers, go) {
+  asking = go;
+  $('askTitle').textContent = title; $('askText').textContent = text; $('askBad').textContent = '';
+  $('askInput').value = ''; $('askInput').inputMode = numbers ? 'numeric' : 'text'; $('askInput').setAttribute('aria-label', title);
+  $('askCancel').hidden = !numbers;
+  if (!$('ask').open) $('ask').showModal();
+}
+$('askForm').onsubmit = async e => {
+  e.preventDefault();
+  $('askOk').disabled = true;
+  try { await asking($('askInput').value.trim()); $('ask').close(); } catch (x) { $('askBad').textContent = message(x); }
+  $('askOk').disabled = false;
+};
+$('askCancel').onclick = () => $('ask').close();
+$('ask').oncancel = e => { if ($('askCancel').hidden) e.preventDefault(); };
+$('beHost').onclick = () => ask('Host PIN', 'It is shown in the game: open the queue, then Phones.', true, async pin => { await call('/api/host', { pin }); poll(); });
+function askCode() {
+  ask('Code', 'Scan the code on the screen, or type the 6 letters that are shown there.', false, async c => {
+    code = c.toLowerCase(); await call('/api/state'); store.set('code', code); start();
+  });
+}
+
+function show(which) {
+  for (const t of ['songs', 'queue', 'scores']) $(t).hidden = t !== which;
+  $('tabSongs').setAttribute('aria-selected', which === 'songs');
+  $('tabQueue').setAttribute('aria-selected', which === 'queue');
+  $('tabScores').setAttribute('aria-selected', which === 'scores');
+}
+$('tabSongs').onclick = () => { show('songs'); scrollTo(0, 0); };
+$('tabQueue').onclick = () => { show('queue'); scrollTo(0, 0); poll(); };
+$('tabScores').onclick = () => { show('scores'); scrollTo(0, 0); poll(); };
+
+async function poll() {
+  clearTimeout(timer);
+  let wait = 2000;
+  try {
+    state = await call('/api/state');
+    failed = 0;
+    drawState();
+    if (state.songs !== songsVersion) await loadSongs();
+    await loadBoard();
+  } catch (e) {
+    if (e.reason === 'code') { $('nowWho').textContent = 'Not connected'; askCode(); return; }
+    if (++failed > 1) { $('nowTitle').textContent = 'No connection'; $('nowWho').textContent = 'Are you in the same Wi-Fi as the game?'; }
+    wait = 4000;
+  }
+  clearTimeout(timer);
+  // a phone in a pocket does not ask
+  if (!document.hidden) timer = setTimeout(poll, wait);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+addEventListener('hashchange', () => { const c = location.hash.slice(1); if (c) { code = c.toLowerCase(); start(); } });
+function start() { if (code) { store.set('code', code); poll(); } else askCode(); }
+start();
+</script>
+</body>
+</html>

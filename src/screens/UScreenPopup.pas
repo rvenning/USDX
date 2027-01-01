@@ -290,6 +290,7 @@ end;
 implementation
 
 uses
+  UStage,
   UGraphic,
   UMain,
   UIni,
@@ -2011,6 +2012,17 @@ begin
   if (BaseW <= 0) or (BaseH <= 0) then
     Exit;
 
+  if Theme.StageLook then
+  begin
+    StageRect(BaseX, BaseY, BaseW, BaseH, 8, STAGE_PANEL);
+    if Value > 0 then
+      StageRect(BaseX, BaseY, Max(StageW(16), BaseW * EnsureRange(Value, 0, 100) / 100), BaseH, 8, STAGE_CORAL, 0.55);
+    if Interactions[Interaction].Typ = iSelectS then
+      if Interactions[Interaction].Num = SelectId then
+        StageOutline(BaseX, BaseY, BaseW, BaseH, 8, 2, STAGE_TEXT);
+    Exit;
+  end;
+
   Renderer.DrawQuad(BaseX, BaseY, 0, BaseW, BaseH, BaseColor[0], BaseColor[1], BaseColor[2], BaseAlpha);
 
   Ratio := EnsureRange(Value, 0, 100) / 100.0;
@@ -2140,7 +2152,13 @@ begin
     abs := 5;
 
   //Background:
-  Renderer.DrawQuad(Rect.Left - 5, Rect.Top - 5, 0, Rect.Right + abs - Rect.Left + 5, Rect.Bottom - Rect.top + 10, 0.2, 0.2, 0.2, 0.8);
+  if Theme.StageLook then
+  begin
+    StageRect(0, 0, RenderW, RenderH, 0, STAGE_INK, 0.82);
+    StageRect(Rect.Left - 5, Rect.Top - 5, Rect.Right + abs - Rect.Left + 5, Rect.Bottom - Rect.top + 10, 12, STAGE_PANEL, 0.96);
+  end
+  else
+    Renderer.DrawQuad(Rect.Left - 5, Rect.Top - 5, 0, Rect.Right + abs - Rect.Left + 5, Rect.Bottom - Rect.top + 10, 0.2, 0.2, 0.2, 0.8);
   Renderer.SetScissorRect(Rect.left-1, ScreenH-Rect.bottom-1, Rect.right-Rect.left+2, Rect.bottom-Rect.top+2);
   Renderer.SetScissorRect(round((Rect.left-1)*(ScreenWPerScreen)/RenderW+(ScreenWPerScreen)*(ScreenAct-1)),
     round((RenderH-Rect.bottom-1)*ScreenH/RenderH),
@@ -2653,7 +2671,11 @@ end;
 
 procedure TScreenPopupHelp.DrawLine(line, index, Y: integer);
 begin
-  Renderer.DrawLine(TextsGFX[line].lines[index].fX, TextsGFX[line].lines[index].fY - Y, TextsGFX[line].lines[index].tX, TextsGFX[line].lines[index].tY - Y, 0, 2, 1, 1 ,1, 1);
+  if Theme.StageLook then
+    Renderer.DrawLine(TextsGFX[line].lines[index].fX, TextsGFX[line].lines[index].fY - Y, TextsGFX[line].lines[index].tX, TextsGFX[line].lines[index].tY - Y, 0, 1,
+      STAGE_LINE.R, STAGE_LINE.G, STAGE_LINE.B, 1)
+  else
+    Renderer.DrawLine(TextsGFX[line].lines[index].fX, TextsGFX[line].lines[index].fY - Y, TextsGFX[line].lines[index].tX, TextsGFX[line].lines[index].tY - Y, 0, 2, 1, 1 ,1, 1);
 end;
 
 procedure TScreenPopupHelp.DrawText(line, index, Y: integer);
@@ -2671,14 +2693,21 @@ procedure TScreenPopupHelp.DrawScroll(X, Y, W, H: integer; pos, len: double);
 var
   fY, tY: double;
 begin
-  Renderer.DrawBoundedBox(X, Y, X + W, Y + H, 0, 1, 1, 1, 1, 1);
+  if not Theme.StageLook then
+    Renderer.DrawBoundedBox(X, Y, X + W, Y + H, 0, 1, 1, 1, 1, 1);
 
   fY := Y+(H-H*len)*Pos;
   tY := fY+H*len;
   if tY+0.001>=Y+H then
     tY := Y+H;
 
-  Renderer.DrawQuad(X, fY, 0, W, ty - fy, 1, 1, 1, 1);
+  if Theme.StageLook then
+  begin
+    StageRect(X + W / 4, Y, W / 2, H, W / 2, STAGE_LINE, 0.6);
+    StageRect(X + W / 4, fY, W / 2, tY - fY, W / 2, STAGE_TEXT, 0.9);
+  end
+  else
+    Renderer.DrawQuad(X, fY, 0, W, ty - fy, 1, 1, 1, 1);
 end;
 
 end.

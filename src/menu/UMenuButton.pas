@@ -54,7 +54,10 @@ type
 
       FadeProgress: single;
       FadeLastTick: cardinal;
+      Focus:        single; // 0: not selected .. 1: selected, for the animation of panels
 
+      procedure DrawPanel;
+    protected
       DeSelectW,
       DeSelectH,
       PosX,
@@ -133,7 +136,9 @@ implementation
 
 uses
   SysUtils,
-  UDisplay;
+  UCommon,
+  UDisplay,
+  UStage;
 
 function TButton.GetX(): single;
 begin
@@ -286,13 +291,34 @@ end;
 
 // ***** Public methods ****** //
 
+procedure TButton.DrawPanel;
+var
+  T: integer;
+  Target: single;
+begin
+  Target := 0;
+  if SelectBool then
+    Target := 1;
+  Focus := Approach(Focus, Target, 16);
+  StageZ := Texture.Z;
+  StageButton(Texture.X, Texture.Y, Texture.W, Texture.H,
+    StageMix(StageColor(DeselectColR * DeselectInt, DeselectColG * DeselectInt, DeselectColB * DeselectInt),
+      StageColor(SelectColR * SelectInt, SelectColG * SelectInt, SelectColB * SelectInt), Focus),
+    Texture.Alpha, Focus);
+  StageZ := 0;
+  for T := 0 to High(Text) do
+    Text[T].Draw;
+end;
+
 procedure TButton.Draw;
 var
   T:       integer;
   Tick:    cardinal;
   Spacing: single;
 begin
-  if Visible then
+  if Visible and Texture.Panel then
+    DrawPanel
+  else if Visible then
   begin
     //Fade Mod
     T:=0;
@@ -535,6 +561,7 @@ begin
   DeselectInt    := 0.5;
   DeselectTInt   := 1;
 
+  Focus          := 0;
   Fade           := false;
   FadeTex        := nil;
   FadeProgress   := 0;

@@ -93,6 +93,7 @@ type
       AnalysisBufferSize: integer; // number of samples of BufferArray to analyze
 
       LogBuffer:   TMemoryStream;              // full buffer
+      KeepAll:     boolean;                    // fill LogBuffer
 
       // pitch detection
       // TODO: remove ToneValid, set Tone/ToneAbs=-1 if invalid instead
@@ -110,6 +111,12 @@ type
       procedure AnalyzeBuffer;
       procedure LockAnalysisBuffer();
       procedure UnlockAnalysisBuffer();
+
+      // sample rate of the data in AnalysisBuffer, 0 if nothing was captured yet
+      function AnalysisSampleRate: double;
+      {$IFDEF DEVDRIVER}
+      procedure SimulateCapture; // for the synthetic singers of UDevDriver
+      {$ENDIF}
 
       function MaxSampleVolume: single;
       property ToneString: string READ GetToneString;
@@ -401,7 +408,7 @@ begin
   end;
 
   // save capture-data to BufferLong if enabled
-  if (Ini.SavePlayback = 1) then
+  if (Ini.SavePlayback = 1) or KeepAll then
   begin
     // this is just for debugging (approx 15MB per player for a 3min song!!!)
     // For an in-game replay-mode we need to compress data so we do not
@@ -670,6 +677,22 @@ begin
   end;
 end;
 
+function TCaptureBuffer.AnalysisSampleRate: double;
+begin
+  if (fAudioFormat = nil) then
+    Result := 0
+  else
+    Result := fAudioFormat.SampleRate / fAnalysisDecimation;
+end;
+
+{$IFDEF DEVDRIVER}
+procedure TCaptureBuffer.SimulateCapture;
+begin
+  if (fAudioFormat = nil) then
+    fAudioFormat := TAudioFormatInfo.Create(1, 44100, asfS16);
+end;
+{$ENDIF}
+
 procedure TCaptureBuffer.StopCapture();
 begin
   FreeAndNil(fVoiceStream);
@@ -923,6 +946,10 @@ function TAudioInputProcessor.CheckPlayersConfig(PlayerCount: cardinal): integer
 var
   PlayerState: TBooleanDynArray;
 begin
+  {$IFDEF DEVDRIVER}
+  if GetEnvironmentVariable('USDX_DEV_SCRIPT') <> '' then
+    Exit(0); // synthetic singers need no microphone
+  {$ENDIF}
   Result := CheckPlayersConfig(PlayerCount, PlayerState);
 end;
 

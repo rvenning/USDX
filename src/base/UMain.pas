@@ -68,6 +68,8 @@ procedure MainThreadExec(Proc: TMainThreadExecProc; Data: Pointer);
 implementation
 
 uses
+  UStage,
+  UQueueHost,
   math,
   UCommandLine,
   UCommon,
@@ -88,6 +90,9 @@ uses
   UMusic,
   URecord,
   UBeatTimer,
+  {$IFDEF DEVDRIVER}
+  UDevDriver,
+  {$ENDIF}
   UPlatform,
   URenderer,
   UScreenSingController,
@@ -286,6 +291,7 @@ begin
     // Start Mainloop
     //------------------------------
     Log.LogStatus('Main Loop', 'Initialization');
+    QueueHostStart;
     MainLoop;
 
   {$IFNDEF Debug}
@@ -298,6 +304,8 @@ begin
     // TODO:
     // call an uninitialize routine for every initialize step
     // or at least use the corresponding Free methods
+
+    QueueHostStop;
 
     Log.LogStatus('Closing DB file', 'Finalization');
     if (DataBase <> nil) then
@@ -358,6 +366,10 @@ begin
     begin
       TicksBeforeFrame := SDL_GetTicks;
 
+      {$IFDEF DEVDRIVER}
+      DevDriverTick;
+      {$ENDIF}
+
       // keyboard/mouse/joystick events
       CheckEvents;
 
@@ -367,8 +379,13 @@ begin
       // reload the songs if requested (F5)
       ReloadSongsIfRequested;
 
+      QueueHostTick;
+
       // display
       Done := not Display.Draw;
+      {$IFDEF DEVDRIVER}
+      DevDriverAfterDraw;
+      {$ENDIF}
       Renderer.SwapBuffers;
 
       // FPS limiter
@@ -397,6 +414,13 @@ begin
           Report := Report + BackTraceFunction(ExceptAddr);
           for I := 0 to ExceptFrameCount - 1 do
             Report := Report + LineEnding + BackTraceFunction(ExceptFrames[I]);
+          {$IFDEF DEVDRIVER}
+          if GetEnvironmentVariable('USDX_DEV_SCRIPT') <> '' then
+          begin
+            WriteLn(StdErr, Report);
+            Halt(4);
+          end;
+          {$ENDIF}
           ShowMessage(Report);
           done := true;
         end
@@ -442,6 +466,8 @@ begin
   SuppressKey := false;
   while (SDL_PollEvent(@Event) <> 0) do
   begin
+    if (Event.type_ = SDL_KEYDOWN) or (Event.type_ = SDL_MOUSEBUTTONDOWN) then
+      QueueHostInput;
     case Event.type_ of
       SDL_QUITEV:
       begin
@@ -572,6 +598,10 @@ begin
           if (Event.type_ = SDL_KEYDOWN) and (Event.key._repeat <> 0) and
              ((Event.key.keysym.sym = SDLK_RETURN) or (Event.key.keysym.sym = SDLK_ESCAPE)) then
             Continue;
+
+          // a real key. The ones of TJoyController.SimulateKeyboard do not belong to a window
+          if (Event.type_ = SDL_KEYDOWN) and (Event.key.windowID <> 0) then
+            StageInputIsPad := false;
 
           if not Assigned(Display.NextScreen) then
           begin //drop input when changing screens

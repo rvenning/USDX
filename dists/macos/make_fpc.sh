@@ -25,15 +25,23 @@ SOURCE_DIR=$TMPDIR/source-release_$FPC_TAG
 # Clean installation prefix
 rm -rf $INSTALL_PREFIX
 
+# Homebrew has this version already, the makefile insists on starting with the one before
+export OVERRIDEVERSIONCHECK=1
+
+# Compile several packages at once
+export FPMAKEOPT="-T $(sysctl -n hw.logicalcpu)"
+
 # Build Apple Silicon compiler
 make -C $SOURCE_DIR distclean all OPT="-XR$(xcrun --show-sdk-path) -WM$DEPLOYMENT_TARGET_ARM64"
 make -C $SOURCE_DIR install INSTALL_PREFIX=$INSTALL_PREFIX
 ln -s $INSTALL_PREFIX/lib/fpc/$FPC_VERSION/ppca64 $INSTALL_PREFIX/bin/ppca64
 
 # Build x86_64 cross compiler
+if [[ -z $SKIP_X86_64 ]]; then
 make -C $SOURCE_DIR distclean all OPT="-XR$(xcrun --show-sdk-path) -WM$DEPLOYMENT_TARGET_X86_64 -dFPC_SOFT_FPUX80" OS_TARGET=darwin CPU_TARGET=x86_64
 make -C $SOURCE_DIR crossinstall OS_TARGET=darwin CPU_TARGET=x86_64 INSTALL_PREFIX=$INSTALL_PREFIX
 ln -s $INSTALL_PREFIX/lib/fpc/$FPC_VERSION/ppcrossx64 $INSTALL_PREFIX/bin/ppcx64
+fi
 
 # Generate fpc.cfg
 mkdir -p $INSTALL_PREFIX/etc

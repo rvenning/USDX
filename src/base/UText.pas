@@ -46,6 +46,7 @@ type
     Font:     TScalableFont;
     Outlined: boolean;
     X, Y, Z:  real;
+    Stretch:  single; // value of fonts.ini
   end;
   TFont = record
     FontFamily: integer;
@@ -71,6 +72,7 @@ var
 
 procedure LoadFontFamilyNames;
 procedure BuildFonts;                         // builds all fonts
+procedure UpdateFontAspect;                   // keeps glyphs undistorted, call it after the screen size changed
 procedure KillFonts;                          // deletes all font
 function  TextWidth(const text: UTF8String): real; // returns text width
 procedure PrintText(const text: UTF8String);    // custom GL "Print" routine
@@ -96,6 +98,7 @@ uses
   SysUtils,
   IniFiles,
   UCommon,
+  UGraphic,
   UMain,
   UPathUtils;
 
@@ -238,7 +241,7 @@ begin
         end;
 
         Fonts[FontNameIndex][FontStyleIndex].Font.GlyphSpacing := FontIni.ReadFloat(SectionName, FONT_STYLES[FontStyleIndex] + 'GlyphSpacing', 0.0);
-        Fonts[FontNameIndex][FontStyleIndex].Font.Stretch := FontIni.ReadFloat(SectionName, FONT_STYLES[FontStyleIndex] + 'Stretch', 1.0);
+        Fonts[FontNameIndex][FontStyleIndex].Stretch := FontIni.ReadFloat(SectionName, FONT_STYLES[FontStyleIndex] + 'Stretch', 1.0);
 
         for FallbackIndex := 1 to 25 do
         begin
@@ -262,6 +265,24 @@ begin
   FontSections.Free;
   // close ini-file
   FontIni.Free;
+
+  UpdateFontAspect;
+end;
+
+{ The menus are laid out on a 800x600 grid that is stretched over the whole
+  screen. Glyphs are narrowed by the same amount, so text is not distorted. }
+procedure UpdateFontAspect;
+var
+  I, J: integer;
+  Aspect: single;
+begin
+  if (PixelH = 0) then
+    Exit;
+  Aspect := PixelW / PixelH;
+  for I := 0 to High(Fonts) do
+    for J := 0 to High(Fonts[I]) do
+      if (Fonts[I][J].Font <> nil) then
+        Fonts[I][J].Font.Stretch := Fonts[I][J].Stretch * Aspect;
 end;
 
 

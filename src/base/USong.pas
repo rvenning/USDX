@@ -57,6 +57,7 @@ uses
   UPath,
   UPlatform,
   URenderer,
+  USongTraits,
   UTextEncoding,
   UUnicodeStringHelper,
   UUnicodeUtils,
@@ -127,6 +128,7 @@ type
 
     function GetFolderCategory(const aFileName: IPath): UTF8String;
     function LoadOpenedSong(SongFile: TTextFileStream; FileNamePath: IPath; DuetChange: boolean; RapToFreestyle: boolean; OutOfBoundsToFreestyle: boolean; AudioLength: real): boolean;
+    procedure FindTraits(SongFile: TTextFileStream);
     function GetMD5: string;
     procedure SetMD5(const Value: string);
   public
@@ -152,6 +154,13 @@ type
     Language:   UTF8String;
     Tags:       UTF8String;
     Year:       Integer;
+    GenreFamilies: TGenreFamilies;
+    GenreFamily:   TGenreFamily; // the one to sort by
+    Difficulty: single; // 0: cannot be rated, see USongTraits
+    Pace:     single;  // 0: long notes .. 1: quick words, -1: unknown
+    Mood:       TSongMood;
+    LongNote:   single;  // seconds
+    Seconds:    integer; // until the last note, about the length of the song
 
     Title:      UTF8String;
     Artist:     UTF8String;
@@ -1901,6 +1910,13 @@ begin
   Edition  := 'Unknown';
   Language := 'Unknown';
   Year := 0;
+  GenreFamilies := [gfNone];
+  GenreFamily := gfNone;
+  Difficulty := 0;
+  Pace := -1;
+  Mood := moNone;
+  LongNote := 0;
+  Seconds := 0;
   Tags := '';
 
   // set to default encoding
@@ -1938,6 +1954,81 @@ begin
   Relative := false;
 end;
 
+// reads the notes without keeping them, for the difficulty
+procedure TSong.FindTraits(SongFile: TTextFileStream);
+var
+  Meter: TDifficultyMeter;
+  Line, Lyrics: RawByteString;
+  Track, Offset, Start, Duration, Tone, Pos: integer;
+
+  function NextInt(out Value: integer): boolean;
+  var
+    Negative: boolean;
+  begin
+    Result := false;
+    Value := 0;
+    while (Pos <= Length(Line)) and (Line[Pos] in [' ', #9]) do
+      Inc(Pos);
+    Negative := (Pos <= Length(Line)) and (Line[Pos] = '-');
+    if Negative then
+      Inc(Pos);
+    while (Pos <= Length(Line)) and (Line[Pos] in ['0'..'9']) and (Value < 100000000) do
+    begin
+      Value := Value * 10 + Ord(Line[Pos]) - Ord('0');
+      Inc(Pos);
+      Result := true;
+    end;
+    if Negative then
+      Value := -Value;
+  end;
+
+begin
+  FindGenreFamilies(Genre, GenreFamilies, GenreFamily);
+  Meter.Reset;
+  Lyrics := '';
+  Track := 0;
+  Offset := 0;
+  SongFile.Position := 0;
+  while SongFile.ReadLine(Line) do
+  begin
+    if Line = '' then
+      Continue;
+    Pos := 2;
+    case Line[1] of
+      ':', '*':
+        if NextInt(Start) and NextInt(Duration) and NextInt(Tone) then
+        begin
+          Meter.AddNote(Track, Offset + Start, Duration, Tone);
+          // the syllables with the spaces between the words
+          Lyrics := Lyrics + Copy(Line, Pos + 1, MaxInt);
+        end;
+      'R', 'G':
+        Meter.AddRap;
+      'P':
+        if NextInt(Start) then
+        begin
+          Track := Start - 1;
+          Offset := 0;
+        end;
+      '-':
+      begin
+        Lyrics := Lyrics + ' ';
+        // the lines of a relative file start with 0 again
+        if Relative and NextInt(Start) and NextInt(Duration) then
+          Inc(Offset, Duration);
+      end;
+      'E':
+        Break;
+    end;
+  end;
+  Difficulty := Meter.Value(BPM);
+  Pace := Meter.Pace(BPM, GenreFamilies);
+  LongNote := Meter.LongestNote(BPM);
+  Mood := FindMood(Lyrics);
+  if BPM > 0 then
+    Seconds := EnsureRange(Round(GAP / 1000 + Meter.LastBeat * 60 / BPM), 0, 3600);
+end;
+
 function TSong.Analyse(const ReadCustomTags: Boolean; DuetChange: boolean; RapToFreestyle: boolean; OutOfBoundsToFreestyle: boolean; AudioLength: real; ForceLoadNotes: boolean): boolean;
 var
   SongFile: TTextFileStream;
@@ -1966,6 +2057,8 @@ begin
 
     //Read Header
     Result := Self.ReadTxTHeader(SongFile, ReadCustomTags);
+    if Result then
+      FindTraits(SongFile);
 
     if Result and ForceLoadNotes then
     begin

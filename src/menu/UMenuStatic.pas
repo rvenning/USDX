@@ -34,6 +34,7 @@ interface
 {$I switches.inc}
 
 uses
+  SysUtils,
   URenderer,
   UMenuInteract;
 
@@ -51,6 +52,8 @@ type
       Reflection:        boolean;
       Reflectionspacing: single;
 
+      Special:           string; // drawn instead of an image, see TSkin.Special
+
       procedure Draw;
       constructor Create(Textura: TTexture); overload;
       destructor Destroy; override;
@@ -59,11 +62,46 @@ type
 
 implementation
 uses
-  UDisplay;
+  UCommon,
+  UDisplay,
+  UStage;
 
 procedure TStatic.Draw;
+var
+  Key, Pad: string;
+  P: integer;
 begin
-  if Visible then
+  if Special <> '' then
+  begin
+    if not Visible then
+      Exit;
+    StageZ := Texture.Z;
+    if SameText(Special, 'frame') then
+      StageOutline(Texture.X, Texture.Y, Texture.W, Texture.H, 7, 3,
+        StageColor(Texture.ColR * Texture.Int, Texture.ColG * Texture.Int, Texture.ColB * Texture.Int), Texture.Alpha)
+    else
+    begin
+      // key <keyboard> <controller>
+      Key := Copy(Special, 5, Length(Special));
+      Pad := '';
+      P := Pos(' ', Key);
+      if P > 0 then
+      begin
+        Pad := Copy(Key, P + 1, Length(Key));
+        Key := Copy(Key, 1, P - 1);
+      end;
+      StageKey(Texture.X, Texture.Y + (Texture.H - STAGE_KEY_H) / 2, Key, Pad, Texture.Alpha);
+    end;
+    StageZ := 0;
+  end
+  else if Visible and Texture.Panel then
+  begin
+    StageZ := Texture.Z;
+    StageRect(Texture.X, Texture.Y, Texture.W, Texture.H, 10,
+      StageColor(Texture.ColR * Texture.Int, Texture.ColG * Texture.Int, Texture.ColB * Texture.Int), Texture.Alpha);
+    StageZ := 0;
+  end
+  else if Visible then
   begin
     Texture.Reflection := Reflection;
     Texture.ReflectionSpacing := ReflectionSpacing;

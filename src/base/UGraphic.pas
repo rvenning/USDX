@@ -69,6 +69,9 @@ uses
   UScreenJukeboxPlaylist,
   UScreenScore,
   UScreenHighScores,
+  UScreenFinale,
+  UScreenCareer,
+  UScreenNext,
   UScreenEditSub,
   UScreenEdit,
   UScreenEditConvert,
@@ -146,6 +149,9 @@ var
 
   ScreenScore:        TScreenScore;
   ScreenHighScores:   TScreenHighScores;
+  ScreenNext:         TScreenNext;
+  ScreenFinale:       TScreenFinale;
+  ScreenCareer:       TScreenCareer;
   ScreenOptions:          TScreenOptions;
   ScreenOptionsGame:      TScreenOptionsGame;
   ScreenOptionsGraphics:  TScreenOptionsGraphics;
@@ -969,6 +975,7 @@ begin
   PixelH := RenderH / ScreenH;
   VertexW := ScreenWPerScreen / RenderW;
   VertexH := ScreenH / RenderH;
+  UpdateFontAspect;
 end;
 
 procedure LoadLoadingScreen;
@@ -1018,6 +1025,9 @@ begin
   ScreenJukeboxPlaylist :=   TScreenJukeboxPlaylist.Create;
   Log.BenchmarkEnd(3); Log.LogBenchmark('====> Screen Jukebox Playlist', 3); Log.BenchmarkStart(3);
   ScreenHighScores :=       TScreenHighScores.Create;
+  ScreenNext :=             TScreenNext.Create;
+  ScreenFinale :=           TScreenFinale.Create;
+  ScreenCareer :=           TScreenCareer.Create;
   SetLoadingTitle('Loading ScreenOptions & ScreenOptionsGame');
   ScreenOptions :=          TScreenOptions.Create;
   ScreenOptionsGame :=      TScreenOptionsGame.Create;
@@ -1172,6 +1182,9 @@ begin
   FreeAndNil(ScreenJukeboxOptions);
   FreeAndNil(ScreenJukeboxPlaylist);
   FreeAndNil(ScreenHighScores);
+  FreeAndNil(ScreenNext);
+  FreeAndNil(ScreenFinale);
+  FreeAndNil(ScreenCareer);
   FreeAndNil(ScreenOpen);
   FreeAndNil(ScreenAbout);
   //ScreenSingModi.Free;
