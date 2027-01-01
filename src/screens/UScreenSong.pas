@@ -55,6 +55,7 @@ uses
   UUnicodeStringHelper,
   UScreenSongGrid,
   UScreenSongFilter,
+  UScreenSongQueue,
   UScreenSongSingers,
   sdl2,
   SysUtils;
@@ -73,6 +74,7 @@ type
       Grid: TSongGrid;
       Singers: TSongSingers;
       Filter:  TSongFilterPanel;
+      Queue:   TSongQueuePanel;
 
       PreviewOpened: Integer; // interaction of the Song that is loaded for preview music
                               // -1 if nothing is opened
@@ -308,6 +310,7 @@ type
       procedure StartSong;
       function CanChangeSingers: boolean;
       function CanFilter: boolean;
+      function CanQueue: boolean;
       // shows the songs of CatSongs.Choice and the search, sorted again if wanted
       procedure ApplySongChoice(Resort: boolean);
       procedure OpenSearch;
@@ -374,6 +377,7 @@ uses
   UNote,
   UParty,
   UPlaylist,
+  UQueueHost,
   UScreenSongMenu,
   UScreenSongJumpto,
   USkins,
@@ -930,6 +934,11 @@ begin
   begin
     Result := Filter.ParseInput(PressedKey, CharCode, PressedDown);
     Exit;
+  end
+  else if Queue.Visible then
+  begin
+    Result := Queue.ParseInput(PressedKey, CharCode, PressedDown);
+    Exit;
   end;
 
   if (PressedDown) then
@@ -1166,6 +1175,16 @@ begin
           begin
             CloseMessage;
             Singers.Open;
+          end;
+          Exit;
+        end;
+
+      SDLK_U, SDLK_F15: // the queue. F15: back button of a controller
+        begin
+          if CanQueue then
+          begin
+            CloseMessage;
+            Queue.Open;
           end;
           Exit;
         end;
@@ -1732,6 +1751,11 @@ begin
     Result := Filter.ParseMouse(MouseButton, BtnDown, X, Y);
     exit;
   end
+  else if Queue.Visible then
+  begin
+    Result := Queue.ParseMouse(MouseButton, BtnDown, X, Y);
+    exit;
+  end
   else // no extension visible
   begin
 
@@ -1898,6 +1922,8 @@ begin
     Singers.Open
   else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanFilter and Grid.OnSorting(X, Y) then
     Filter.Open
+  else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanQueue and Grid.OnQueue(X, Y) then
+    Queue.Open
   else if BtnDown and (MouseButton = SDL_BUTTON_LEFT) and CanFilter and Grid.OnChoice(X, Y) then
     ParseInput(SDLK_ESCAPE, 0, true)
   else if not BtnDown or (MouseButton = SDL_BUTTON_LEFT) then
@@ -2066,6 +2092,7 @@ begin
   Grid.Free;
   Singers.Free;
   Filter.Free;
+  Queue.Free;
   inherited;
 end;
 
@@ -2081,6 +2108,7 @@ begin
   Grid := TSongGrid.Create;
   Singers := TSongSingers.Create;
   Filter := TSongFilterPanel.Create;
+  Queue := TSongQueuePanel.Create;
   LoadFromTheme(Theme.Song);
 
   TextArtist := AddText(Theme.Song.TextArtist);
@@ -3342,6 +3370,7 @@ begin
 
   Singers.Cancel;
   Filter.Cancel;
+  Queue.Cancel;
 
   // parties and the jukebox start with all songs
   if (CatSongs.CatNumShow = -2) and CatSongs.Choice.Active and
@@ -3479,7 +3508,9 @@ begin
   else if Singers.Visible then
     Singers.Draw
   else if Filter.Visible then
-    Filter.Draw;
+    Filter.Draw
+  else if Queue.Visible then
+    Queue.Draw;
 end;
 
 function TScreenSong.FinishedMusic: boolean;
@@ -4558,6 +4589,11 @@ function TScreenSong.CanChangeSingers: boolean;
 begin
   // the teams of a party are fixed and nobody sings in the jukebox
   Result := SongMenuIsGrid and (Mode in [smNormal, smMedley]) and not Party.bPartyGame;
+end;
+
+function TScreenSong.CanQueue: boolean;
+begin
+  Result := QueueAllowed and (Mode = smNormal) and not MakeMedley;
 end;
 
 function TScreenSong.CanFilter: boolean;

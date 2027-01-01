@@ -167,6 +167,7 @@ implementation
 
 uses
   UCoverCache,
+  UQueueHost,
   UText,
   UStage,
   UThemes,
@@ -366,6 +367,8 @@ begin
         ScreenPopupScoreDownload.Draw
       else if (ScreenPopupHelp <> nil) and ScreenPopupHelp.Visible then
         ScreenPopupHelp.Draw;
+
+      DrawQueueNotice;
 
       // fade
       FadeStartTime := 0;

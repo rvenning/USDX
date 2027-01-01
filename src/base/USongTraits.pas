@@ -35,6 +35,7 @@ type
       Starts, Durations, Tones: array[0..1] of array of integer;
       Counts: array[0..1] of integer;
       Unpitched: integer;
+      fLastBeat: integer;
       function TrackValue(Track: integer; BeatLength: double): single;
     public
       procedure Reset;
@@ -42,6 +43,7 @@ type
       procedure AddRap;
       // 0: cannot be rated. The BPM are those of TSong, four times the value of the file
       function  Value(BPM: double): single;
+      property  LastBeat: integer read fLastBeat;
   end;
 
 // the first family is the one a song is sorted by
@@ -181,6 +183,7 @@ begin
   Counts[0] := 0;
   Counts[1] := 0;
   Unpitched := 0;
+  fLastBeat := 0;
 end;
 
 procedure TDifficultyMeter.AddNote(Track, Start, Duration, Tone: integer);
@@ -189,6 +192,7 @@ var
 begin
   if (Track < 0) or (Track > 1) or (Duration <= 0) then
     Exit;
+  fLastBeat := Max(fLastBeat, Start + Duration);
   N := Counts[Track];
   if N >= Length(Starts[Track]) then
   begin

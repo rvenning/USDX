@@ -69,6 +69,7 @@ implementation
 
 uses
   UStage,
+  UQueueHost,
   math,
   UCommandLine,
   UCommon,
@@ -290,6 +291,7 @@ begin
     // Start Mainloop
     //------------------------------
     Log.LogStatus('Main Loop', 'Initialization');
+    QueueHostStart;
     MainLoop;
 
   {$IFNDEF Debug}
@@ -302,6 +304,8 @@ begin
     // TODO:
     // call an uninitialize routine for every initialize step
     // or at least use the corresponding Free methods
+
+    QueueHostStop;
 
     Log.LogStatus('Closing DB file', 'Finalization');
     if (DataBase <> nil) then
@@ -374,6 +378,8 @@ begin
 
       // reload the songs if requested (F5)
       ReloadSongsIfRequested;
+
+      QueueHostTick;
 
       // display
       Done := not Display.Draw;
@@ -460,6 +466,8 @@ begin
   SuppressKey := false;
   while (SDL_PollEvent(@Event) <> 0) do
   begin
+    if (Event.type_ = SDL_KEYDOWN) or (Event.type_ = SDL_MOUSEBUTTONDOWN) then
+      QueueHostInput;
     case Event.type_ of
       SDL_QUITEV:
       begin

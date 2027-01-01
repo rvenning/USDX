@@ -58,7 +58,6 @@ type
       procedure Apply;
       procedure PlaceRect(I: integer; out X, Y, W, H: single);
       procedure PersonRect(I: integer; out X, Y, W, H: single);
-      procedure DrawAvatar(const Singer: TSinger; const Col: TRGB; X, Y, Size: single);
     public
       procedure Open;
       procedure Close;
@@ -68,6 +67,11 @@ type
       procedure Draw;
       property  Visible: boolean read fVisible;
   end;
+
+// sets up these people to sing. Count: index of IPlayersVals. Not while the sing or score screen is shown
+procedure PutSingers(CountIndex: integer; const Places: array of TSinger);
+// the picture, or the first letter of the name
+procedure DrawSingerAvatar(const Singer: TSinger; const Col: TRGB; X, Y, Size, Alpha: single);
 
 implementation
 
@@ -208,12 +212,17 @@ begin
 end;
 
 procedure TSongSingers.Apply;
+begin
+  PutSingers(CountIndex, Places);
+end;
+
+procedure PutSingers(CountIndex: integer; const Places: array of TSinger);
 var
   I, J: integer;
   Again: boolean;
 begin
   Ini.Players := CountIndex;
-  for I := 0 to Count - 1 do
+  for I := 0 to IPlayersVals[CountIndex] - 1 do
   begin
     Ini.Name[I] := Places[I].Name;
     Ini.PlayerAvatar[I] := Places[I].Avatar;
@@ -544,18 +553,18 @@ begin
   H := PEOPLE_H;
 end;
 
-procedure TSongSingers.DrawAvatar(const Singer: TSinger; const Col: TRGB; X, Y, Size: single);
+procedure DrawSingerAvatar(const Singer: TSinger; const Col: TRGB; X, Y, Size, Alpha: single);
 var
   Texture: TTexture;
 begin
   Texture := ScreenName.AvatarTexture(Singer.Avatar);
   if Texture <> nil then
-    StageTexture(Texture, X, Y, StageW(Size), Size, FadeIn)
+    StageTexture(Texture, X, Y, StageW(Size), Size, Alpha)
   else
   begin
-    StageRect(X, Y, StageW(Size), Size, Size * 0.2, Col, FadeIn);
+    StageRect(X, Y, StageW(Size), Size, Size * 0.2, Col, Alpha);
     StageText(X + StageW(Size) / 2, Y + Size * 0.13, Size * 0.62, UTF8UpperCase(UTF8Copy(Singer.Name, 1, 1)),
-        StageTextOn(Col), FadeIn, taCenter, true);
+        StageTextOn(Col), Alpha, taCenter, true);
   end;
 end;
 
@@ -611,7 +620,7 @@ begin
     StageButton(X, Y, W, H, StageMix(STAGE_PANEL, Col, 0.16 + 0.12 * Ord(I = Place)), FadeIn, F);
     if (I = Place) and (Focus <> sfPlaces) then
       StageOutline(X, Y, W, H, 10, 1.6, Col, FadeIn);
-    DrawAvatar(Places[I], Col, X + W / 2 - StageW(20), Y + 9, 40);
+    DrawSingerAvatar(Places[I], Col, X + W / 2 - StageW(20), Y + 9, 40, FadeIn);
     StageText(X + W / 2, Y + 53, 18, Places[I].Name, STAGE_WHITE, FadeIn, taCenter, true, W - 10);
     S := IDifficultyTranslated[Places[I].Level];
     if Duet then
@@ -663,7 +672,7 @@ begin
       Continue;
     end;
     J := PlaceOf(SingerAt(I).Name);
-    DrawAvatar(SingerAt(I), STAGE_LINE, X + StageW(6), Y + 6, 24);
+    DrawSingerAvatar(SingerAt(I), STAGE_LINE, X + StageW(6), Y + 6, 24, FadeIn);
     StageText(X + StageW(37), Y + 9, 16, SingerAt(I).Name, STAGE_WHITE, FadeIn, taLeft, true,
         W - StageW(43 + 14 * Ord(J >= 0)));
     if J >= 0 then

@@ -157,6 +157,7 @@ type
     GenreFamilies: TGenreFamilies;
     GenreFamily:   TGenreFamily; // the one to sort by
     Difficulty: single; // 0: cannot be rated, see USongTraits
+    Seconds:    integer; // until the last note, about the length of the song
 
     Title:      UTF8String;
     Artist:     UTF8String;
@@ -1909,6 +1910,7 @@ begin
   GenreFamilies := [gfNone];
   GenreFamily := gfNone;
   Difficulty := 0;
+  Seconds := 0;
   Tags := '';
 
   // set to default encoding
@@ -2006,6 +2008,8 @@ begin
     end;
   end;
   Difficulty := Meter.Value(BPM);
+  if BPM > 0 then
+    Seconds := EnsureRange(Round(GAP / 1000 + Meter.LastBeat * 60 / BPM), 0, 3600);
 end;
 
 function TSong.Analyse(const ReadCustomTags: Boolean; DuetChange: boolean; RapToFreestyle: boolean; OutOfBoundsToFreestyle: boolean; AudioLength: real; ForceLoadNotes: boolean): boolean;

@@ -207,6 +207,8 @@ type
       procedure LoadSwapTextures;
       procedure SwapToScreen(Screen: integer);
     public
+      property  Finished: boolean read FinishScreenDraw; // all points are counted
+
       constructor Create; override;
       destructor Destroy; override;
       function ParseInput(PressedKey: cardinal; CharCode: UCS4Char; PressedDown: boolean): boolean; override;
@@ -230,6 +232,7 @@ uses
   ULog,
   UMenuStatic,
   UNote,
+  UQueueHost,
   UPathUtils,
   UScreenPopup,
   UScreenSong,
@@ -386,7 +389,7 @@ begin
           if (FinishScreenDraw = true) then
           begin
             if (CurrentSong.isDuet and (Ini.DuetScores = 0)) or (ScreenSong.RapToFreestyle) or (ScreenSong.Mode = smMedley) then
-              FadeTo(@ScreenSong)
+              FadeTo(AfterSong)
             else
               FadeTo(@ScreenHighScores);
             Exit;
@@ -410,7 +413,7 @@ begin
            begin
 
              if (CurrentSong.isDuet and (Ini.DuetScores = 0)) or (ScreenSong.RapToFreestyle) or (ScreenSong.Mode = smMedley) then
-               FadeTo(@ScreenSong)
+               FadeTo(AfterSong)
              else
                FadeTo(@ScreenHighScores);
 

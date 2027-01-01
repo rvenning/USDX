@@ -22,6 +22,7 @@ uses
   UCommon,
   UMusic,
   URenderer,
+  USong,
   UStage;
 
 type
@@ -78,11 +79,15 @@ type
       procedure Wheel(Rows: integer);
       procedure SelectedByMouse;
       function  OnSingers(X, Y: integer): boolean;
+      function  OnQueue(X, Y: integer): boolean;
       function  OnSorting(X, Y: integer): boolean;
       function  OnChoice(X, Y: integer): boolean;
       function  Columns: integer;
       function  VisibleRows: integer;
   end;
+
+// instead of a cover
+procedure DrawPlaceholder(X, Y, W, H: single; Song: TSong; Alpha: single);
 
 implementation
 
@@ -98,10 +103,10 @@ uses
   UParty,
   UPath,
   UPlaylist,
+  UQueue,
   UScreenSong,
   UScreenSongFilter,
   USongTraits,
-  USong,
   USongs,
   UThemes,
   UUnicodeUtils;
@@ -490,7 +495,18 @@ begin
     end;
   end
   else if Theme.StageLook then // other themes have a logo there
+  begin
+    if ScreenSong.CanQueue then
+    begin
+      X := PanelX + StageKey(PanelX, 27, 'U', 'Back') + StageW(8);
+      I := QueueCount;
+      if I = 0 then
+        StageText(X, 27, 17, Language.Translate('QUEUE_TITLE'), STAGE_TEXT, 0.9, taLeft, true)
+      else
+        StageText(X, 27, 17, Format(Language.Translate('QUEUE_TITLE_COUNT'), [I]), STAGE_AMBER, 1, taLeft, true);
+    end;
     StageText(PanelX + PanelW, 27, 19, FormatDateTime('hh:nn', Now), STAGE_MUTED, 0.9, taRight, true);
+  end;
 end;
 
 // covers the corners of a rectangular image
@@ -872,6 +888,11 @@ end;
 function TSongGrid.OnSingers(X, Y: integer): boolean;
 begin
   Result := (X >= PanelX) and (X < PanelX + PanelW) and (Y >= 556) and (Y < 592);
+end;
+
+function TSongGrid.OnQueue(X, Y: integer): boolean;
+begin
+  Result := Theme.StageLook and (X >= PanelX) and (X < PanelX + PanelW - StageW(50)) and (Y >= 18) and (Y < 54);
 end;
 
 function TSongGrid.OnSorting(X, Y: integer): boolean;

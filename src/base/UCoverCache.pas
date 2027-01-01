@@ -41,6 +41,9 @@ function CoverCacheGet(const FileName: IPath; Size: integer; out State: TCoverSt
 { Forget everything, e.g. after the songs were reloaded }
 procedure CoverCacheClear;
 
+// small JPEG file of a cover, empty: cannot be read. For any thread, takes a while
+function CoverThumbnail(const FileName: UTF8String; Size: integer): RawByteString;
+
 implementation
 
 uses
@@ -174,6 +177,23 @@ begin
     Entry.Average.B := SumB / N;
   end;
   SDL_FreeSurface(Surface);
+end;
+
+function CoverThumbnail(const FileName: UTF8String; Size: integer): RawByteString;
+var
+  Entry: TCoverEntry;
+begin
+  Result := '';
+  Entry := TCoverEntry.Create;
+  try
+    Entry.FileName := FileName;
+    Entry.Size := Size;
+    ReadPixels(Entry);
+    if Length(Entry.Pixels) > 0 then
+      Result := JPGOfPixels(@Entry.Pixels[0], Size, Size, 82);
+  finally
+    Entry.Free;
+  end;
 end;
 
 // the cover that was requested last is the one the player is looking at
