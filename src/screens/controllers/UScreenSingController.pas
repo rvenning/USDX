@@ -213,6 +213,7 @@ uses
   URecord,
   UParty,
   UPathUtils,
+  UScreenSongBoard,
   USong,
   UUnicodeUtils,
   UWebcam,
@@ -1634,8 +1635,11 @@ begin
   AudioPlayback.Stop;
   AudioPlayback.SetSyncSource(nil);
 
+  BoardClearScores;
   if (ScreenSong.Mode = smNormal) and SungToEnd then
   begin
+    if not CurrentSong.isDuet or (Ini.DuetScores = 1) then
+      BoardNoteScores(CurrentSong);
     SaveLocalScores;
 
     if (Length(DllMan.Websites) > 0) then

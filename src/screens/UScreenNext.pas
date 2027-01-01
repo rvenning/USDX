@@ -87,6 +87,7 @@ uses
   USong,
   USongs,
   USongTraits,
+  UScreenSongBoard,
   UStage,
   UThemes;
 
@@ -527,6 +528,8 @@ begin
   end;
   DrawButtons;
   DrawRest;
+  if (Ini.ShowScores > 0) and HasItem then
+    DrawTonight(LEFT_X, BUTTON_Y + BUTTON_H + 12, LEFT_W, FadeIn);
   X := LEFT_X;
   if HasItem then
   begin

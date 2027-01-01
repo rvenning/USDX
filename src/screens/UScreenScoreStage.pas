@@ -32,6 +32,7 @@ type
       procedure Celebrate(X: single);
       procedure DrawPieces;
       procedure DrawCard(P: integer; X, Y, W, H, Age: single; Winner: boolean);
+      procedure DrawAchievement(P: integer; X, Y, W, Age: single; Lines: integer);
     public
       procedure Restart;
       procedure Skip;                // show everything now
@@ -54,6 +55,7 @@ uses
   ULanguage,
   UNote,
   URenderer,
+  UScreenSongBoard,
   UThemes;
 
 const
@@ -148,6 +150,34 @@ begin
   end;
 end;
 
+// personal best, place on this song and the like
+procedure TScoreStage.DrawAchievement(P: integer; X, Y, W, Age: single; Lines: integer);
+var
+  First, Second: UTF8String;
+  Good: boolean;
+  A, TW: single;
+begin
+  A := EaseOut((Age - END_TIME + 0.2) * 3);
+  if A <= 0 then
+    Exit;
+  BoardAchievement(P, First, Second, Good);
+  if First = '' then
+    Exit;
+  Y := Y + 8 * (1 - A);
+  if (Lines > 1) and (Second = '') then
+    Y := Y + 9;
+  if Good then
+  begin
+    TW := Min(W - StageW(44), StageTextWidth(17, First, true));
+    StageStar(X + W / 2 - TW / 2 - StageW(3), Y + 9.5, 7, STAGE_AMBER, A);
+    StageText(X + W / 2 + StageW(9), Y, 17, First, STAGE_AMBER, A, taCenter, true, W - StageW(44));
+  end
+  else
+    StageText(X + W / 2, Y + 1, 15, First, STAGE_MUTED, A, taCenter, false, W - StageW(20));
+  if Lines > 1 then
+    StageText(X + W / 2, Y + 20, 15, Second, STAGE_TEXT, 0.9 * A, taCenter, false, W - StageW(20));
+end;
+
 procedure TScoreStage.DrawCard(P: integer; X, Y, W, H, Age: single; Winner: boolean);
 var
   Col: TRGB;
@@ -232,6 +262,11 @@ begin
       if A > 0 then
         StageStar(X + W / 2 + StageW((I - 4) * Min(25, W / 9 / StageAspect)), Row + 10, 10 * A, STAGE_AMBER);
     end;
+
+  if Compact then
+    DrawAchievement(P, X, Row - 6, W, Age, 1)
+  else
+    DrawAchievement(P, X, Row + 27, W, Age, 2);
 
   // where the points come from
   BarY := Y + H - 26;

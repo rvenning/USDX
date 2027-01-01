@@ -39,6 +39,7 @@ uses
   UDllManager,
   UIni,
   UPath,
+  URanking,
   USong,
   USongs,
   UTextEncoding;
@@ -117,7 +118,6 @@ type
       procedure SetVersion(Version: integer);
       procedure TrimTrailingNullByte(const TableName, ColumnName: string);
       procedure MigrateTextColumns;
-      function GetScoreTrackCount(Song: TSong): integer;
     public
       // Network
       NetworkUser: array of TNetworkUser;
@@ -129,6 +129,10 @@ type
       procedure Init(const Filename: IPath);
       procedure ConvertFrom101To110();
       procedure ReadScore(Song: TSong; Count: integer = 5);
+      function GetScoreTrackCount(Song: TSong): integer;
+      // all scores of a song or of all songs (nil), the oldest first
+      function ReadScoreRows(Song: TSong): TScoreRows;
+      function ScoreSongID(Song: TSong): integer; // 0: nobody has been singing it
       procedure AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
       procedure WriteScore(Song: TSong);
 
@@ -572,6 +576,66 @@ begin
       Result := 2
     else
       Result := 1;
+end;
+
+function TDataBaseSystem.ScoreSongID(Song: TSong): integer;
+begin
+  Result := 0;
+  if not Assigned(ScoreDB) then
+    Exit;
+  try
+    Result := ScoreDB.GetTableValue('SELECT [ID] FROM [' + cUS_Songs + '] WHERE [Artist] = ? AND [Title] = ? LIMIT 1',
+        [Song.Artist, Song.Title]);
+  except
+    on E: Exception do
+      Log.LogError(E.Message, 'TDataBaseSystem.ScoreSongID');
+  end;
+end;
+
+function TDataBaseSystem.ReadScoreRows(Song: TSong): TScoreRows;
+var
+  TableData: TSQLiteUniTable;
+  Count: integer;
+  Row: TScoreRow;
+  Where: string;
+begin
+  Result := nil;
+  if not Assigned(ScoreDB) then
+    Exit;
+  Where := '';
+  if Song <> nil then
+    Where := ' AND [SongID] = ' + IntToStr(ScoreSongID(Song));
+  TableData := nil;
+  Count := 0;
+  try
+    try
+      TableData := ScoreDB.GetUniTable(
+          'SELECT [Player], [SongID], [Difficulty], [TrackCount], [TrackMask], [Score], COALESCE([Date], 0) FROM [' + cUS_Scores + '] ' +
+          'WHERE [Score] > 0 AND [Difficulty] BETWEEN 0 AND 2' + Where + ' ORDER BY COALESCE([Date], 0), [rowid]');
+      while not TableData.EOF do
+      begin
+        Row := Default(TScoreRow);
+        Row.Name := Trim(TableData.Fields[0]);
+        Row.Song := TableData.FieldAsInteger(1);
+        Row.Level := TableData.FieldAsInteger(2);
+        Row.TrackCount := TableData.FieldAsInteger(3);
+        Row.TrackMask := TableData.FieldAsInteger(4);
+        Row.Score := TableData.FieldAsInteger(5);
+        Row.Date := TableData.FieldAsInteger(6);
+        if Count = Length(Result) then
+          SetLength(Result, 2 * Count + 64);
+        Result[Count] := Row;
+        Inc(Count);
+        TableData.Next;
+      end;
+    except
+      on E: Exception do
+        Log.LogError(E.Message, 'TDataBaseSystem.ReadScoreRows');
+    end;
+  finally
+    SetLength(Result, Count);
+    TableData.Free;
+  end;
 end;
 
 (**

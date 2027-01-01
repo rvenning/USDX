@@ -22,6 +22,7 @@ uses
   UCommon,
   UMusic,
   URenderer,
+  URanking,
   USong,
   UStage;
 
@@ -53,6 +54,8 @@ type
       Glow:       TRGB;
       ScoreSong, ScoreLevel, ScoreSite: integer;
       ScoreTime:  double;
+      Places:     TRankEntries; // best singers of this song
+      OtherLevels: boolean;     // it has scores with another difficulty
       SortingX, ChoiceW: single; // where the header can be clicked
       Bars:       array[0..23] of single;
 
@@ -80,6 +83,7 @@ type
       procedure SelectedByMouse;
       function  OnSingers(X, Y: integer): boolean;
       function  OnQueue(X, Y: integer): boolean;
+      function  OnBoard(X, Y: integer): boolean;
       function  OnSorting(X, Y: integer): boolean;
       function  OnChoice(X, Y: integer): boolean;
       function  Columns: integer;
@@ -104,6 +108,7 @@ uses
   UPath,
   UPlaylist,
   UQueue,
+  UScreenSongBoard,
   UScreenSong,
   UScreenSongFilter,
   USongTraits,
@@ -505,6 +510,11 @@ begin
       else
         StageText(X, 27, 17, Format(Language.Translate('QUEUE_TITLE_COUNT'), [I]), STAGE_AMBER, 1, taLeft, true);
     end;
+    if ScreenSong.CanShowBoard then
+    begin
+      X := PanelX + StageKey(PanelX, 50, 'B', 'RS') + StageW(8);
+      StageText(X, 50, 17, Language.Translate('BOARD_TITLE'), STAGE_TEXT, 0.9, taLeft, true);
+    end;
     StageText(PanelX + PanelW, 27, 19, FormatDateTime('hh:nn', Now), STAGE_MUTED, 0.9, taRight, true);
   end;
 end;
@@ -608,7 +618,7 @@ var
   Texture: TTexture;
   State: TCoverState;
   Average: TRGB;
-  X, Y, W, H, BX, Shift, A, Brightest: single;
+  X, Y, W, H, BX, TopX, TopY, Shift, A, Brightest: single;
   I, Track, Tracks, Players: integer;
   S: UTF8String;
   Queue: boolean;
@@ -736,6 +746,8 @@ begin
     Badge(Language.Translate('SONG_GRID_VIDEO'), STAGE_MUTED);
   if (Song.Language <> '') and (Song.Language <> 'Unknown') then
     Badge(Song.Language, STAGE_MUTED);
+  TopX := BX;
+  TopY := Y;
   if BX > X then
     Y := Y + 28;
 
@@ -767,7 +779,6 @@ begin
       StageText(X + W - StageW(8), Y + 3, 14, Song.DuetNames[Track], STAGE_TEXT, PanelIn, taRight, false, W * 0.6);
       Y := Y + 26;
     end;
-    Exit;
   end;
 
   if (Ini.ShowScores = 0) or (ScreenSong.Mode <> smNormal) or ScreenSong.RapToFreestyle then
@@ -781,12 +792,23 @@ begin
     ScoreLevel := Player[0].Level;
     ScoreSite := Ini.ShowWebScore;
     ScreenSong.SongScore;
+    Places := BoardOfSong(Song, ScoreLevel, OtherLevels);
     ScoreTime := StageTime;
   end;
   A := PanelIn;
   PanelIn := EaseOut((StageTime - ScoreTime) * 4);
-  ScoreLine(Language.Translate('SONG_GRID_BEST'), ScreenSong.Text[ScreenSong.TextMaxScoreLocal].Text,
-      ScreenSong.Text[ScreenSong.TextScoreUserLocal].Text);
+  if Places <> nil then
+  begin
+    // the caption is beside the badges if there is space
+    S := Format(Language.Translate('BOARD_TOP'), [IDifficultyTranslated[ScoreLevel]]);
+    if (TopX > X) and (TopX + StageTextWidth(14, S, true) < X + W) then
+      StageText(X + W, TopY + 2, 14, S, STAGE_MUTED, PanelIn, taRight, true);
+    Y := Y + DrawSongPlaces(Places, X, Y, W, GRID_Y + GRID_H - 7 - Y - 21 * Ord(High(DLLMan.Websites) >= 0), PanelIn);
+  end
+  else if OtherLevels then
+    StageText(X, Y + 2, 15, Format(Language.Translate('BOARD_LEVEL_EMPTY'), [IDifficultyTranslated[ScoreLevel]]), STAGE_MUTED, PanelIn, taLeft, false, W)
+  else if Ini.ShowScores = 2 then
+    StageText(X, Y + 2, 15, Language.Translate('BOARD_SONG_EMPTY'), STAGE_MUTED, PanelIn, taLeft, false, W);
   if High(DLLMan.Websites) >= 0 then
     ScoreLine(ScreenSong.Text[ScreenSong.TextScore].Text, ScreenSong.Text[ScreenSong.TextMaxScore2].Text,
         ScreenSong.Text[ScreenSong.TextScoreUser].Text);
@@ -892,7 +914,12 @@ end;
 
 function TSongGrid.OnQueue(X, Y: integer): boolean;
 begin
-  Result := Theme.StageLook and (X >= PanelX) and (X < PanelX + PanelW - StageW(50)) and (Y >= 18) and (Y < 54);
+  Result := Theme.StageLook and (X >= PanelX) and (X < PanelX + PanelW - StageW(50)) and (Y >= 18) and (Y < 48);
+end;
+
+function TSongGrid.OnBoard(X, Y: integer): boolean;
+begin
+  Result := Theme.StageLook and (X >= PanelX) and (X < PanelX + PanelW) and (Y >= 48) and (Y < 76);
 end;
 
 function TSongGrid.OnSorting(X, Y: integer): boolean;

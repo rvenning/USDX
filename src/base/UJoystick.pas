@@ -1260,6 +1260,7 @@ begin
       SDL_CONTROLLER_BUTTON_X: Key := SDLK_r;
       // no keys of a keyboard, only the song selection knows them
       SDL_CONTROLLER_BUTTON_BACK: Key := SDLK_F15;
+      SDL_CONTROLLER_BUTTON_RIGHTSTICK: Key := SDLK_F16;
       SDL_CONTROLLER_BUTTON_LEFTSHOULDER: Key := SDLK_F14;
       SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: Key := SDLK_F13;
       otherwise Result := false;
