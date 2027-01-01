@@ -1938,8 +1938,44 @@ begin
 end;
 
 
+// percent of the notes, golden notes and lines that were hit, -1: the song has none
+procedure HitParts(P: integer; out Notes, Golden, Lines: integer);
+var
+  T, L, N, Value, Normal, Gold: integer;
+
+  function Percent(Points, Most: double): integer;
+  begin
+    Result := -1;
+    if Most > 0 then
+      Result := EnsureRange(Round(100 * Points / Most), 0, 100);
+  end;
+
+begin
+  Normal := 0;
+  Gold := 0;
+  T := Player[P].Track;
+  for L := 0 to High(CurrentSong.Tracks[T].Lines) do
+    for N := 0 to High(CurrentSong.Tracks[T].Lines[L].Notes) do
+    begin
+      Value := CurrentSong.Tracks[T].Lines[L].Notes[N].Duration * ScoreFactor[CurrentSong.Tracks[T].Lines[L].Notes[N].NoteType];
+      if CurrentSong.Tracks[T].Lines[L].Notes[N].NoteType in [ntGolden, ntRapGolden] then
+        Inc(Gold, Value)
+      else
+        Inc(Normal, Value);
+    end;
+  Notes := -1;
+  Golden := -1;
+  if Normal + Gold > 0 then
+  begin
+    Notes := Percent(Player[P].Score, (MAX_SONG_SCORE - MAX_SONG_LINE_BONUS) * Normal / (Normal + Gold));
+    Golden := Percent(Player[P].ScoreGolden, (MAX_SONG_SCORE - MAX_SONG_LINE_BONUS) * Gold / (Normal + Gold));
+  end;
+  Lines := Percent(Player[P].ScoreLine, MAX_SONG_LINE_BONUS);
+end;
+
 procedure TScreenSingController.SaveLocalScores;
 var
+  Notes, Golden, Lines: integer;
   I: integer;
   Sung: boolean;
   Score: integer;
@@ -1953,7 +1989,9 @@ begin
       Score := Round(Player[I].ScoreTotalInt);
       if Score > 0 then
       begin
-        DataBase.AddScore(CurrentSong, Player[I].Level, Length(CurrentSong.Tracks), 1 shl Player[I].Track, Player[I].Name, Score);
+        HitParts(I, Notes, Golden, Lines);
+        DataBase.AddScore(CurrentSong, Player[I].Level, Length(CurrentSong.Tracks), 1 shl Player[I].Track, Player[I].Name, Score,
+            Notes, Golden, Lines);
         Sung := true;
       end;
     end;

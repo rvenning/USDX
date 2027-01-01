@@ -133,7 +133,11 @@ type
       // all scores of a song or of all songs (nil), the oldest first
       function ReadScoreRows(Song: TSong): TScoreRows;
       function ScoreSongID(Song: TSong): integer; // 0: nobody has been singing it
-      procedure AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
+      procedure AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer;
+          Notes: integer = -1; Golden: integer = -1; Lines: integer = -1); // percent that was hit, -1: unknown
+      procedure ScoreSongName(ID: integer; out Artist, Title: UTF8String);
+      // all scores of a name go to another one. The database is copied before
+      function JoinPlayers(const FromName, ToName: UTF8String): boolean;
       procedure WriteScore(Song: TSong);
 
       procedure ReadUsers;
@@ -204,6 +208,7 @@ procedure TDataBaseSystem.Init(const Filename: IPath);
 var
   Version:            integer;
   finalizeConversion: boolean;
+  Column:             string;
 begin
   if Assigned(ScoreDB) then
     Exit;
@@ -359,6 +364,11 @@ begin
     end
     else
       ScoreDB.ExecSQL('UPDATE ' + cUS_Scores + ' SET [TrackMask] = 1 WHERE [TrackMask] IS NULL');
+
+    // percent of the notes, golden notes and lines that were hit, NULL: not known
+    for Column in ['HitNotes', 'HitGolden', 'HitLines'] do
+      if not ScoreDB.ContainsColumn(cUS_Scores, Column) then
+        ScoreDB.ExecSQL('ALTER TABLE ' + cUS_Scores + ' ADD COLUMN [' + Column + '] INTEGER NULL');
 
     // convert data from previous versions
     // part #2 - accomplishment
@@ -610,7 +620,8 @@ begin
   try
     try
       TableData := ScoreDB.GetUniTable(
-          'SELECT [Player], [SongID], [Difficulty], [TrackCount], [TrackMask], [Score], COALESCE([Date], 0) FROM [' + cUS_Scores + '] ' +
+          'SELECT [Player], [SongID], [Difficulty], [TrackCount], [TrackMask], [Score], COALESCE([Date], 0), ' +
+          'COALESCE([HitNotes], -1), COALESCE([HitGolden], -1), COALESCE([HitLines], -1) FROM [' + cUS_Scores + '] ' +
           'WHERE [Score] > 0 AND [Difficulty] BETWEEN 0 AND 2' + Where + ' ORDER BY COALESCE([Date], 0), [rowid]');
       while not TableData.EOF do
       begin
@@ -622,6 +633,9 @@ begin
         Row.TrackMask := TableData.FieldAsInteger(4);
         Row.Score := TableData.FieldAsInteger(5);
         Row.Date := TableData.FieldAsInteger(6);
+        Row.Notes := TableData.FieldAsInteger(7);
+        Row.Golden := TableData.FieldAsInteger(8);
+        Row.Lines := TableData.FieldAsInteger(9);
         if Count = Length(Result) then
           SetLength(Result, 2 * Count + 64);
         Result[Count] := Row;
@@ -730,7 +744,83 @@ end;
 (**
  * Adds one new score to DB
  *)
-procedure TDataBaseSystem.AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer);
+procedure TDataBaseSystem.ScoreSongName(ID: integer; out Artist, Title: UTF8String);
+var
+  TableData: TSQLiteUniTable;
+begin
+  Artist := '';
+  Title := '';
+  if not Assigned(ScoreDB) then
+    Exit;
+  TableData := nil;
+  try
+    try
+      TableData := ScoreDB.GetUniTable('SELECT [Artist], [Title] FROM [' + cUS_Songs + '] WHERE [ID] = ' + IntToStr(ID));
+      if not TableData.EOF then
+      begin
+        Artist := TableData.Fields[0];
+        Title := TableData.Fields[1];
+      end;
+    except
+      on E: Exception do
+        Log.LogError(E.Message, 'TDataBaseSystem.ScoreSongName');
+    end;
+  finally
+    TableData.Free;
+  end;
+end;
+
+function TDataBaseSystem.JoinPlayers(const FromName, ToName: UTF8String): boolean;
+var
+  TableData: TSQLiteUniTable;
+  Written: array of UTF8String;
+  I: integer;
+  Copy_: IPath;
+begin
+  Result := false;
+  if not Assigned(ScoreDB) or (ToName = '') then
+    Exit;
+  Copy_ := fFilename.GetPath.Append(ChangeFileExt(fFilename.GetName.ToUTF8, '') + FormatDateTime('"-before-joining-"yyyymmdd-hhnnss', Now) + '.db');
+  if not fFilename.CopyFile(Copy_, true) then
+  begin
+    Log.LogError('Cannot copy the database to ' + Copy_.ToNative, 'TDataBaseSystem.JoinPlayers');
+    Exit;
+  end;
+  // upper and lower case is the same person, SQLite only knows this for ASCII
+  Written := nil;
+  TableData := nil;
+  try
+    TableData := ScoreDB.GetUniTable('SELECT DISTINCT [Player] FROM [' + cUS_Scores + ']');
+    while not TableData.EOF do
+    begin
+      if UTF8CompareText(Trim(TableData.Fields[0]), FromName) = 0 then
+      begin
+        SetLength(Written, Length(Written) + 1);
+        Written[High(Written)] := TableData.Fields[0];
+      end;
+      TableData.Next;
+    end;
+    FreeAndNil(TableData);
+    ScoreDB.BeginTransaction;
+    try
+      for I := 0 to High(Written) do
+        ScoreDB.ExecSQL('UPDATE [' + cUS_Scores + '] SET [Player] = ? WHERE [Player] = ?', [ToName, Written[I]]);
+      ScoreDB.Commit;
+      Result := true;
+      Log.LogStatus('Scores of "' + FromName + '" now belong to "' + ToName + '"', 'TDataBaseSystem.JoinPlayers');
+    except
+      ScoreDB.Rollback;
+      raise;
+    end;
+  except
+    on E: Exception do
+      Log.LogError(E.Message, 'TDataBaseSystem.JoinPlayers');
+  end;
+  TableData.Free;
+end;
+
+procedure TDataBaseSystem.AddScore(Song: TSong; Level, TrackCount, TrackMask: integer; const Name: UTF8String; Score: integer;
+    Notes: integer; Golden: integer; Lines: integer);
 var
   ID:        integer;
   TableData: TSQLiteTable;
@@ -764,9 +854,9 @@ begin
     // Create new entry
     ScoreDB.ExecSQL(
       'INSERT INTO [' + cUS_Scores + '] ' +
-      '([SongID], [Difficulty], [TrackCount], [TrackMask], [Player], [Score], [Date]) VALUES ' +
-      '(?, ?, ?, ?, ?, ?, ?);',
-      [ID, Level, TrackCount, TrackMask, Name, Score, DateTimeToUnix(Now())]);
+      '([SongID], [Difficulty], [TrackCount], [TrackMask], [Player], [Score], [Date], [HitNotes], [HitGolden], [HitLines]) VALUES ' +
+      '(?, ?, ?, ?, ?, ?, ?, NULLIF(?, -1), NULLIF(?, -1), NULLIF(?, -1));',
+      [ID, Level, TrackCount, TrackMask, Name, Score, DateTimeToUnix(Now()), Notes, Golden, Lines]);
 
   except on E: Exception do
     Log.LogError(E.Message, 'TDataBaseSystem.AddScore');

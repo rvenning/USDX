@@ -52,6 +52,8 @@ function  QueueAdd(const Key, Artist, Title: UTF8String; Seconds: integer; const
 // with an owner only the own songs are removed
 function  QueueRemove(Id: integer; const Owner: UTF8String = ''): boolean;
 function  QueueMove(Id, Place: integer): boolean;
+// the singer has another name from now on
+procedure QueueRenameSinger(const OldName, NewName: UTF8String);
 // removes the song because it is sung now
 function  QueueTake(Id: integer; out Item: TQueueItem): boolean;
 
@@ -275,6 +277,46 @@ begin
       News := Item;
       HasNews := true;
     end;
+    Changed;
+  finally
+    LeaveCriticalSection(Lock);
+  end;
+end;
+
+procedure QueueRenameSinger(const OldName, NewName: UTF8String);
+var
+  I, J, K, N: integer;
+  Names: TQueueNames;
+  Known: boolean;
+  S: UTF8String;
+begin
+  EnterCriticalSection(Lock);
+  try
+    for I := 0 to High(Items) do
+    begin
+      N := 0;
+      SetLength(Names, 0);
+      SetLength(Names, Length(Items[I].Singers));
+      for J := 0 to High(Items[I].Singers) do
+      begin
+        S := Items[I].Singers[J];
+        if UTF8CompareText(S, OldName) = 0 then
+          S := NewName;
+        // both names could be in the same song
+        Known := false;
+        for K := 0 to N - 1 do
+          Known := Known or (UTF8CompareText(Names[K], S) = 0);
+        if Known then
+          Continue;
+        Names[N] := S;
+        Inc(N);
+      end;
+      SetLength(Names, N);
+      Items[I].Singers := Names;
+    end;
+    for I := 0 to High(Turns) do
+      if UTF8CompareText(Turns[I].Name, OldName) = 0 then
+        Turns[I].Name := NewName;
     Changed;
   finally
     LeaveCriticalSection(Lock);

@@ -26,6 +26,7 @@ type
     TrackMask:  integer;
     Score:      integer;
     Date:       int64;   // seconds, 0: unknown
+    Notes, Golden, Lines: integer; // percent of all notes, golden notes and lines that were hit, -1: unknown
   end;
   TScoreRows = array of TScoreRow;
   TRankNames = array of UTF8String;
@@ -54,6 +55,32 @@ type
     Highest:   boolean; // higher than on any song before
   end;
 
+  TSingerSong = record
+    Song:    integer;
+    Score:   integer;
+    Place:   integer;
+    Singers: integer; // everybody who has a score on this song
+  end;
+
+  TSingerEvening = record
+    Date:  int64;
+    Score: integer; // average of this evening
+    Songs: integer;
+  end;
+
+  TSingerStats = record
+    Times:       integer; // scores
+    Since:       int64;
+    Place:       integer; // in the view of all time
+    Average:     integer; // best five songs
+    Songs:       array of TSingerSong;    // the best first
+    Evenings:    array of TSingerEvening; // the oldest first
+    TopPlaces:   integer; // songs with a place in the top five
+    Shared:      integer; // songs that others have been singing too
+    FirstPlaces: integer; // of these
+    Notes, Golden, Lines: integer; // percent, -1: unknown
+  end;
+
 const
   TOP_PLACES    = 5;
   TONIGHT_SONGS = 3;
@@ -73,6 +100,9 @@ function  RankBoard(const Rows: TScoreRows; const Names: TRankNames; View: TRank
 function  RankSong(const Rows: TScoreRows; const Names: TRankNames; Level, TrackCount: integer): TRankEntries;
 // Rows: everything before this song, prepared. Round: all scores of this song, Index: the one that is asked
 function  RankAchievement(const Rows, Round: TScoreRows; Index: integer): TAchievement;
+
+// everything about one person, the rows of all songs
+function  RankSinger(const Rows: TScoreRows; const Names: TRankNames; Person, Level: integer): TSingerStats;
 
 implementation
 
@@ -335,6 +365,141 @@ begin
     Result[J].Best := Result[J].Value;
   end;
   SortAndPlace(Result);
+end;
+
+function RankSinger(const Rows: TScoreRows; const Names: TRankNames; Person, Level: integer): TSingerStats;
+var
+  I, J, K, N, Count: integer;
+  Entry, Swap: TSingerSong;
+  OfSong: TScoreRows;
+  Places: TRankEntries;
+  Board: TRankEntries;
+  Sums, Counts: array[0..2] of int64;
+  Evening: TSingerEvening;
+  Sum, Start: int64;
+  Known: boolean;
+
+  procedure AddHit(Kind, Value: integer);
+  begin
+    if Value < 0 then
+      Exit;
+    Sums[Kind] := Sums[Kind] + Value;
+    Inc(Counts[Kind]);
+  end;
+
+  function Hit(Kind: integer): integer;
+  begin
+    Result := -1;
+    if Counts[Kind] > 0 then
+      Result := Round(Sums[Kind] / Counts[Kind]);
+  end;
+
+  procedure CloseEvening;
+  begin
+    if Evening.Songs > 0 then
+    begin
+      Evening.Date := Start;
+      Evening.Score := Round(Sum / Evening.Songs);
+      SetLength(Result.Evenings, Length(Result.Evenings) + 1);
+      Result.Evenings[High(Result.Evenings)] := Evening;
+    end;
+    Evening := Default(TSingerEvening);
+    Sum := 0;
+  end;
+
+begin
+  Result := Default(TSingerStats);
+  Board := RankBoard(Rows, Names, rvAll, Level, 0);
+  for I := 0 to High(Board) do
+    if Board[I].Person = Person then
+    begin
+      Result.Place := Board[I].Place;
+      Result.Average := Board[I].Value;
+    end;
+
+  for I := 0 to 2 do
+  begin
+    Sums[I] := 0;
+    Counts[I] := 0;
+  end;
+  Evening := Default(TSingerEvening);
+  Sum := 0;
+  Start := 0;
+  Count := 0;
+  SetLength(OfSong, Length(Rows));
+  for I := 0 to High(Rows) do
+  begin
+    // everybody counts for the limits of an evening
+    if (Rows[I].Date > 0) and ((I = 0) or (Rows[I].Date - Rows[I - 1].Date >= EVENING_BREAK) or (Rows[I - 1].Date <= 0)) then
+    begin
+      CloseEvening;
+      Start := Rows[I].Date;
+    end;
+    if (Rows[I].Person <> Person) or (Rows[I].Level <> Level) then
+      Continue;
+    Inc(Result.Times);
+    if Rows[I].Date > 0 then
+    begin
+      if Result.Since = 0 then
+        Result.Since := Rows[I].Date;
+      Inc(Evening.Songs);
+      Sum := Sum + Rows[I].Score;
+    end;
+    AddHit(0, Rows[I].Notes);
+    AddHit(1, Rows[I].Golden);
+    AddHit(2, Rows[I].Lines);
+
+    // the first time on this song: look up everybody who has been singing it
+    Known := false;
+    for J := 0 to I - 1 do
+      if (Rows[J].Person = Person) and (Rows[J].Level = Level) and (Rows[J].Song = Rows[I].Song) and (Rows[J].TrackCount = Rows[I].TrackCount) then
+      begin
+        Known := true;
+        Break;
+      end;
+    if Known then
+      Continue;
+    N := 0;
+    for J := 0 to High(Rows) do
+      if Rows[J].Song = Rows[I].Song then
+      begin
+        OfSong[N] := Rows[J];
+        Inc(N);
+      end;
+    Places := RankSong(Copy(OfSong, 0, N), Names, Level, Rows[I].TrackCount);
+    Entry := Default(TSingerSong);
+    Entry.Song := Rows[I].Song;
+    Entry.Singers := Length(Places);
+    for J := 0 to High(Places) do
+      if Places[J].Person = Person then
+      begin
+        Entry.Place := Places[J].Place;
+        Entry.Score := Places[J].Value;
+      end;
+    if Entry.Place <= TOP_PLACES then
+      Inc(Result.TopPlaces);
+    if Entry.Singers > 1 then
+    begin
+      Inc(Result.Shared);
+      if Entry.Place = 1 then
+        Inc(Result.FirstPlaces);
+    end;
+    SetLength(Result.Songs, Count + 1);
+    Result.Songs[Count] := Entry;
+    K := Count;
+    while (K > 0) and (Result.Songs[K].Score > Result.Songs[K - 1].Score) do
+    begin
+      Swap := Result.Songs[K];
+      Result.Songs[K] := Result.Songs[K - 1];
+      Result.Songs[K - 1] := Swap;
+      Dec(K);
+    end;
+    Inc(Count);
+  end;
+  CloseEvening;
+  Result.Notes := Hit(0);
+  Result.Golden := Hit(1);
+  Result.Lines := Hit(2);
 end;
 
 function RankAchievement(const Rows, Round: TScoreRows; Index: integer): TAchievement;

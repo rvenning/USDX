@@ -73,6 +73,9 @@ procedure PutSingers(CountIndex: integer; const Places: array of TSinger);
 // the picture, or the first letter of the name
 procedure DrawSingerAvatar(const Singer: TSinger; const Col: TRGB; X, Y, Size, Alpha: single);
 
+// saves the players of the ini and makes the screens that depend on them again
+procedure PlayersChanged;
+
 implementation
 
 uses
@@ -216,6 +219,25 @@ begin
   PutSingers(CountIndex, Places);
 end;
 
+procedure PlayersChanged;
+begin
+  ScreenName.LoadPlayersFromIni;
+  Ini.SaveNumberOfPlayers;
+  Ini.SaveNames;
+  Ini.SavePlayerColors;
+  Ini.SavePlayerAvatars;
+  Ini.SavePlayerLevels;
+
+  // the same as at the end of the player setup: these screens are made for the players
+  LoadPlayersColors;
+  Theme.ThemeScoreLoad;
+  ScreenScore.Free;
+  ScreenSing.Free;
+  ScreenScore := TScreenScore.Create;
+  ScreenSing := TScreenSingController.Create;
+  ScreenSing.CheckPlayerConfigOnNextSong := true;
+end;
+
 procedure PutSingers(CountIndex: integer; const Places: array of TSinger);
 var
   I, J: integer;
@@ -241,21 +263,7 @@ begin
     ScreenSong.ColPlayer[I] := GetPlayerColor(Ini.PlayerColor[I]);
   end;
 
-  ScreenName.LoadPlayersFromIni;
-  Ini.SaveNumberOfPlayers;
-  Ini.SaveNames;
-  Ini.SavePlayerColors;
-  Ini.SavePlayerAvatars;
-  Ini.SavePlayerLevels;
-
-  // the same as at the end of the player setup: these screens are made for the players
-  LoadPlayersColors;
-  Theme.ThemeScoreLoad;
-  ScreenScore.Free;
-  ScreenSing.Free;
-  ScreenScore := TScreenScore.Create;
-  ScreenSing := TScreenSingController.Create;
-  ScreenSing.CheckPlayerConfigOnNextSong := true;
+  PlayersChanged;
 end;
 
 { changes }

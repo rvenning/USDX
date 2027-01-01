@@ -18,8 +18,18 @@ interface
 uses
   UCommon,
   URanking,
+  UScreenSinger,
+  USingers,
   USong,
   UUnicodeUtils;
+
+const
+  // also of the singer page
+  BOARD_X   = 90;
+  BOARD_Y   = 48;
+  BOARD_W   = 620;
+  BOARD_H   = 508;
+  BOARD_PAD = 22;
 
 type
   TSongBoardPanel = class
@@ -31,12 +41,21 @@ type
       Level:    integer;
       HasLevel: array[0..2] of boolean;
       TopRow:   integer;
+      Selected: integer;
+      Page:     TSingerPage;
+      Message_: UTF8String;
+      procedure SelectRow(Index: integer);
+      procedure OpenPage;
+      procedure AfterPage;
+      procedure NextSinger(Direction: integer);
       procedure Show(NewView: TRankView; NewLevel: integer);
       procedure NextLevel;
       procedure TabRect(V: TRankView; out X, Y, W, H: single);
       procedure LevelRect(out X, Y, W, H: single);
       procedure DrawRow(const Entry: TRankEntry; Y: single);
     public
+      constructor Create;
+      destructor Destroy; override;
       procedure Open;
       procedure Close;
       procedure Cancel;
@@ -53,6 +72,10 @@ procedure BoardNoteScores(Song: TSong);
 procedure BoardClearScores;
 // what a player achieved, empty: nothing to tell. Good: reason to celebrate
 procedure BoardAchievement(P: integer; out First, Second: UTF8String; out Good: boolean);
+
+function  SingerOf(const Name: UTF8String): TSinger;
+function  InBox(PX, PY: integer; X, Y, W, H: single): boolean;
+procedure DrawPlace(Place: integer; X, Y, Radius, Alpha: single);
 
 { small lists }
 
@@ -72,26 +95,20 @@ uses
   SysUtils,
   UDataBase,
   UIni,
+  UQueue,
   ULanguage,
   UMusic,
   UNote,
   URenderer,
   UScreenSongSingers,
-  USingers,
   UStage,
   UThemes;
 
 const
-  BOX_X = 90;
-  BOX_Y = 48;
-  BOX_W = 620;
-  BOX_H = 508;
-  PAD   = 22;
-
-  TABS_Y = BOX_Y + 62;
+  TABS_Y = BOARD_Y + 62;
   TAB_H  = 34;
-  LIST_Y = BOX_Y + 142;
-  ROW_H  = 40;
+  LIST_Y = BOARD_Y + 142;
+  LINE_H  = 40;
   LIST_ROWS = 8;
 
   SILVER: TRGB = (R: 0.78; G: 0.82; B: 0.90);
@@ -394,7 +411,7 @@ end;
 
 { TSongBoardPanel }
 
-function Hit(PX, PY: integer; X, Y, W, H: single): boolean;
+function InBox(PX, PY: integer; X, Y, W, H: single): boolean;
 begin
   Result := (PX >= X) and (PX < X + W) and (PY >= Y) and (PY < Y + H);
 end;
@@ -407,8 +424,87 @@ begin
   View := NewView;
   Level := NewLevel;
   TopRow := 0;
+  Selected := 0;
   RowsIn := 0;
+  Message_ := '';
   Entries := RankBoard(Rows, Names, View, Level, Evening);
+end;
+
+constructor TSongBoardPanel.Create;
+begin
+  inherited;
+  Page := TSingerPage.Create;
+end;
+
+destructor TSongBoardPanel.Destroy;
+begin
+  Page.Free;
+  inherited;
+end;
+
+procedure TSongBoardPanel.SelectRow(Index: integer);
+begin
+  Selected := EnsureRange(Index, 0, Max(0, High(Entries)));
+  TopRow := EnsureRange(TopRow, Max(0, Selected - LIST_ROWS + 1), Selected);
+end;
+
+procedure TSongBoardPanel.OpenPage;
+begin
+  if Entries = nil then
+    Exit;
+  Message_ := '';
+  Page.Open(Rows, Names, Entries[Selected].Person, Level);
+  AudioPlayback.PlaySound(SoundLib.Change);
+end;
+
+procedure TSongBoardPanel.NextSinger(Direction: integer);
+var
+  Old: integer;
+begin
+  Old := Selected;
+  SelectRow(Selected + Direction);
+  if Selected <> Old then
+    OpenPage;
+end;
+
+// two names were joined: everything has to be counted again
+procedure TSongBoardPanel.AfterPage;
+var
+  I, J: integer;
+  Old, Joined: TSinger;
+  Sings: boolean; // the other name too
+begin
+  if Page.JoinedTo = '' then
+    Exit;
+  // the picture goes along, the other name is not offered any more
+  Old := SingerOf(Entries[Selected].Name);
+  Joined := SingerOf(Page.JoinedTo);
+  if Joined.Avatar = '' then
+    Joined.Avatar := Old.Avatar;
+  SingerRemember(Joined.Name, Joined.Avatar, Joined.Level);
+  QueueRenameSinger(Old.Name, Joined.Name);
+  Sings := false;
+  for I := 0 to IPlayersVals[Ini.Players] - 1 do
+    Sings := Sings or (UTF8CompareText(Ini.Name[I], Joined.Name) = 0);
+  for I := 0 to IPlayersVals[Ini.Players] - 1 do
+    if not Sings and (UTF8CompareText(Ini.Name[I], Old.Name) = 0) then
+    begin
+      Ini.Name[I] := Joined.Name;
+      Ini.PlayerAvatar[I] := Joined.Avatar;
+      PlayersChanged;
+      Sings := true;
+    end;
+  if SingerFind(Old.Name) >= 0 then
+    SingerForget(SingerFind(Old.Name));
+  SingersSave;
+  Load;
+  TonightOld := true;
+  Show(View, Level);
+  Message_ := Format(Language.Translate('SINGER_JOINED'), [Old.Name, Joined.Name]);
+  for J := 0 to High(Entries) do
+    if UTF8CompareText(Entries[J].Name, Joined.Name) = 0 then
+      SelectRow(J);
+  Page.Close;
 end;
 
 procedure TSongBoardPanel.Open;
@@ -433,6 +529,7 @@ end;
 procedure TSongBoardPanel.Cancel;
 begin
   fVisible := false;
+  Page.Close;
 end;
 
 procedure TSongBoardPanel.Close;
@@ -459,6 +556,19 @@ begin
   Result := true;
   if not PressedDown then
     Exit;
+  if Page.Visible then
+  begin
+    if not Page.Busy and (PressedKey = SDLK_LEFT) then
+      NextSinger(-1)
+    else if not Page.Busy and (PressedKey = SDLK_RIGHT) then
+      NextSinger(1)
+    else if not Page.Busy and ((PressedKey = SDLK_B) or (PressedKey = SDLK_F16)) then
+      Close
+    else
+      Page.ParseInput(PressedKey, Names);
+    AfterPage;
+    Exit;
+  end;
   case PressedKey of
     SDLK_ESCAPE, SDLK_BACKSPACE, SDLK_B, SDLK_F16:
       Close;
@@ -475,10 +585,12 @@ begin
         AudioPlayback.PlaySound(SoundLib.Change);
       end;
     SDLK_UP:
-      TopRow := Max(0, TopRow - 1);
+      SelectRow(Selected - 1);
     SDLK_DOWN:
-      TopRow := Max(0, Min(TopRow + 1, Length(Entries) - LIST_ROWS));
+      SelectRow(Selected + 1);
     SDLK_RETURN:
+      OpenPage;
+    SDLK_D, SDLK_R: // X of a controller is R
       NextLevel;
   end;
 end;
@@ -486,9 +598,26 @@ end;
 function TSongBoardPanel.ParseMouse(MouseButton: integer; BtnDown: boolean; X, Y: integer): boolean;
 var
   V: TRankView;
+  I: integer;
   RX, RY, RW, RH: single;
 begin
   Result := true;
+  if Page.Visible then
+  begin
+    Page.ParseMouse(MouseButton, BtnDown, X, Y, Names);
+    AfterPage;
+    Exit;
+  end;
+  for I := TopRow to Min(High(Entries), TopRow + LIST_ROWS - 1) do
+    if InBox(X, Y, BOARD_X + BOARD_PAD, LIST_Y + (I - TopRow) * LINE_H, BOARD_W - 2 * BOARD_PAD, LINE_H) then
+    begin
+      Selected := I;
+      if BtnDown and (MouseButton = SDL_BUTTON_LEFT) then
+      begin
+        OpenPage;
+        Exit;
+      end;
+    end;
   if not BtnDown then
     Exit;
   case MouseButton of
@@ -502,7 +631,7 @@ begin
   for V := Low(V) to High(V) do
   begin
     TabRect(V, RX, RY, RW, RH);
-    if Hit(X, Y, RX, RY, RW, RH) then
+    if InBox(X, Y, RX, RY, RW, RH) then
     begin
       Show(V, Level);
       AudioPlayback.PlaySound(SoundLib.Change);
@@ -510,9 +639,9 @@ begin
     end;
   end;
   LevelRect(RX, RY, RW, RH);
-  if Hit(X, Y, RX, RY, RW, RH) then
+  if InBox(X, Y, RX, RY, RW, RH) then
     NextLevel
-  else if not Hit(X, Y, BOX_X, BOX_Y, BOX_W, BOX_H) then
+  else if not InBox(X, Y, BOARD_X, BOARD_Y, BOARD_W, BOARD_H) then
     Close;
 end;
 
@@ -520,8 +649,8 @@ procedure TSongBoardPanel.TabRect(V: TRankView; out X, Y, W, H: single);
 const
   GAP = 10;
 begin
-  W := (BOX_W - 2 * PAD - 2 * GAP) / 3;
-  X := BOX_X + PAD + Ord(V) * (W + GAP);
+  W := (BOARD_W - 2 * BOARD_PAD - 2 * GAP) / 3;
+  X := BOARD_X + BOARD_PAD + Ord(V) * (W + GAP);
   Y := TABS_Y;
   H := TAB_H;
 end;
@@ -529,8 +658,8 @@ end;
 procedure TSongBoardPanel.LevelRect(out X, Y, W, H: single);
 begin
   W := 110;
-  X := BOX_X + BOX_W - PAD - W;
-  Y := BOX_Y + 18;
+  X := BOARD_X + BOARD_W - BOARD_PAD - W;
+  Y := BOARD_Y + 18;
   H := 28;
 end;
 
@@ -540,16 +669,16 @@ var
   Value, Detail: UTF8String;
   Col: TRGB;
 begin
-  X := BOX_X + PAD;
-  W := BOX_W - 2 * PAD;
+  X := BOARD_X + BOARD_PAD;
+  W := BOARD_W - 2 * BOARD_PAD;
   A := FadeIn * RowsIn;
   Col := STAGE_PANEL;
   if Entry.Place = 1 then
     Col := StageMix(STAGE_PANEL, STAGE_AMBER, 0.22);
-  StageRect(X, Y, W, ROW_H - 5, 9, Col, A);
-  DrawPlace(Entry.Place, X + StageW(20), Y + (ROW_H - 5) / 2, 11, A);
+  StageRect(X, Y, W, LINE_H - 5, 9, Col, A);
+  DrawPlace(Entry.Place, X + StageW(20), Y + (LINE_H - 5) / 2, 11, A);
   if View = rvTonight then
-    DrawMovement(Entry, X + StageW(44), Y + (ROW_H - 5) / 2, A);
+    DrawMovement(Entry, X + StageW(44), Y + (LINE_H - 5) / 2, A);
   DrawSingerAvatar(SingerOf(Entry.Name), STAGE_LINE, X + StageW(58), Y + 3.5, 28, A);
 
   Col := STAGE_TEXT;
@@ -602,7 +731,7 @@ var
 
   procedure Hint(const Key, Pad_, Caption: string);
   begin
-    HX := HX + StageHint(HX, BOX_Y + BOX_H - 30, Key, Pad_, Language.Translate(Caption), FadeIn);
+    HX := HX + StageHint(HX, BOARD_Y + BOARD_H - 30, Key, Pad_, Language.Translate(Caption), FadeIn);
   end;
 
 begin
@@ -612,9 +741,14 @@ begin
   RowsIn := Approach(RowsIn, 1, 12);
 
   StageRect(0, 0, 800, 600, 0, STAGE_INK, 0.62 * FadeIn);
-  StageShadow(BOX_X, BOX_Y + 8, BOX_W, BOX_H, 50, STAGE_BLACK, 0.6 * FadeIn);
-  StageRect(BOX_X, BOX_Y, BOX_W, BOX_H, 16, STAGE_INK2, FadeIn);
-  StageText(BOX_X + PAD, BOX_Y + 16, 28, Language.Translate('BOARD_TITLE'), STAGE_TEXT, FadeIn, taLeft, true);
+  StageShadow(BOARD_X, BOARD_Y + 8, BOARD_W, BOARD_H, 50, STAGE_BLACK, 0.6 * FadeIn);
+  StageRect(BOARD_X, BOARD_Y, BOARD_W, BOARD_H, 16, STAGE_INK2, FadeIn);
+  if Page.Visible then
+  begin
+    Page.Draw;
+    Exit;
+  end;
+  StageText(BOARD_X + BOARD_PAD, BOARD_Y + 16, 28, Language.Translate('BOARD_TITLE'), STAGE_TEXT, FadeIn, taLeft, true);
 
   // the same singing gets other points, so each difficulty has its own places
   Levels := Ord(HasLevel[0]) + Ord(HasLevel[1]) + Ord(HasLevel[2]);
@@ -641,27 +775,36 @@ begin
   end;
 
   // what counts here
-  StageText(BOX_X + PAD, LIST_Y - 31, 15, Language.Translate(CAPTIONS[View] + '_HINT'), STAGE_MUTED, FadeIn, taLeft, false, BOX_W - 2 * PAD - StageW(40));
+  if Message_ <> '' then
+    StageText(BOARD_X + BOARD_PAD, LIST_Y - 31, 15, Message_, STAGE_AMBER, FadeIn, taLeft, true, BOARD_W - 2 * BOARD_PAD - StageW(40))
+  else
+    StageText(BOARD_X + BOARD_PAD, LIST_Y - 31, 15, Language.Translate(CAPTIONS[View] + '_HINT'), STAGE_MUTED, FadeIn, taLeft, false, BOARD_W - 2 * BOARD_PAD - StageW(40));
   if TopRow > 0 then
-    StageArrow(BOX_X + BOX_W - PAD - StageW(24), LIST_Y - 20, 5, 2, STAGE_TEXT, FadeIn);
+    StageArrow(BOARD_X + BOARD_W - BOARD_PAD - StageW(24), LIST_Y - 20, 5, 2, STAGE_TEXT, FadeIn);
   if Length(Entries) > TopRow + LIST_ROWS then
-    StageArrow(BOX_X + BOX_W - PAD - StageW(8), LIST_Y - 20, 5, 3, STAGE_TEXT, FadeIn);
+    StageArrow(BOARD_X + BOARD_W - BOARD_PAD - StageW(8), LIST_Y - 20, 5, 3, STAGE_TEXT, FadeIn);
 
   for I := TopRow to Min(High(Entries), TopRow + LIST_ROWS - 1) do
-    DrawRow(Entries[I], LIST_Y + (I - TopRow) * ROW_H);
+  begin
+    DrawRow(Entries[I], LIST_Y + (I - TopRow) * LINE_H);
+    if I = Selected then
+      StageOutline(BOARD_X + BOARD_PAD, LIST_Y + (I - TopRow) * LINE_H, BOARD_W - 2 * BOARD_PAD, LINE_H - 5, 9, 2, STAGE_WHITE, 0.9 * FadeIn * RowsIn);
+  end;
   if Entries = nil then
   begin
     if (View = rvSelf) and (Rows <> nil) then
       S := 'BOARD_SELF_EMPTY'
     else
       S := 'BOARD_EMPTY';
-    StageText(BOX_X + PAD, LIST_Y + 10, 18, Language.Translate(S), STAGE_TEXT, FadeIn * RowsIn, taLeft, false, BOX_W - 2 * PAD);
+    StageText(BOARD_X + BOARD_PAD, LIST_Y + 10, 18, Language.Translate(S), STAGE_TEXT, FadeIn * RowsIn, taLeft, false, BOARD_W - 2 * BOARD_PAD);
   end;
 
-  HX := BOX_X + PAD;
+  HX := BOARD_X + BOARD_PAD;
   Hint('< >', '', 'BOARD_HINT_VIEW');
+  if Entries <> nil then
+    Hint('Enter', 'A', 'BOARD_HINT_SINGER');
   if Levels > 1 then
-    Hint('Enter', 'A', 'SONG_SINGERS_LEVEL');
+    Hint('D', 'X', 'SONG_SINGERS_LEVEL');
   Hint('Esc', 'B', 'SONG_SINGERS_DONE');
 end;
 

@@ -307,6 +307,7 @@ uses
   UQrCode                 in 'base\UQrCode.pas',
   URemote                 in 'base\URemote.pas',
   UQueueHost              in 'screens\UQueueHost.pas',
+  UScreenSinger           in 'screens\UScreenSinger.pas',
   UScreenSongBoard        in 'screens\UScreenSongBoard.pas',
   UScreenSongQueue        in 'screens\UScreenSongQueue.pas',
   UScreenNext             in 'screens\UScreenNext.pas',
